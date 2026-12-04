@@ -1,0 +1,138 @@
+# CLAUDE.md — Rajamehar Online ISP Management Platform
+
+Every session/agent MUST read this file first and update §8 (Progress log) and §7 (Roadmap
+checklist) at the end of its work. Keep entries short and factual.
+
+## 1. Source of truth
+- Spec: `docs/PRD.md` (Bengali; plain-text copy of the Claude Doc
+  https://claude.ai/artifact/BhWmMC4wY6U9Gsxm5qTo6K). Code samples / folder trees in the doc were
+  lost in conversion — read the doc itself if you need them.
+- If PRD and this file disagree, PRD wins, except the "Decisions" in §5 (agreed deviations).
+- DB schema final form: PRD §10. Code rules: PRD §11. UI rules: PRD §12. Roadmap: PRD §9.1.
+
+## 2. Stack & layout
+- `backend/` Django 5.1 + DRF, JWT (simplejwt), drf-spectacular, Celery + Redis, PostgreSQL.
+  Modular monolith; apps in `backend/apps/`: accounts, customers, plans, connections, network,
+  billing, payments, crm, monitoring, notifications, core.
+- `backend/integrations/` — ALL external calls (MikroTik, FreeRADIUS, bKash, later OLT/SMS) live
+  here as adapters. Apps never import vendor libraries directly.
+- `backend/common/` — base models, MAC normaliser, crypto, permissions, secrets store, DB router.
+- `frontend/` React (Vite) + TypeScript strict + Tailwind + TanStack Query (only a stub page now).
+- `mobile/` React Native — not started (Phase 2), README only.
+- `docker-compose.yml` (db, redis, api, worker, beat), `.env.example`, `.github/workflows/ci.yml`.
+- Git: work on branch `claude/prd-projector-setup-uy7ugt` (it is currently also the repo's
+  default branch, so a PR to itself is impossible — push directly).
+
+## 3. Commands (run from `backend/`)
+```
+pip install -r requirements-dev.txt
+pytest -q                      # uses config.settings.test (SQLite in-memory, fake provisioner)
+ruff check . && black --check .
+DJANGO_SETTINGS_MODULE=config.settings.test python manage.py makemigrations --check --dry-run
+DJANGO_SETTINGS_MODULE=config.settings.test python manage.py spectacular --file /dev/null  # 0 errors
+```
+`DJANGO_SECRET_KEY` must be set (any value for tests). Frontend: `npm install && npm run lint && npm run build`.
+Definition of done for every change: tests green, ruff+black clean, no missing migrations,
+OpenAPI 0 errors, commit + push.
+
+## 4. Mandatory conventions (from PRD §10/§11 + what is already built)
+- Layers: views thin → `services.py` (writes/business logic) → `selectors.py` (reads).
+  Celery tasks in `tasks.py` call services only.
+- Tables `<app>_<entity>`; internal BIGINT id + `public_id` UUID exposed in APIs
+  (`lookup_field = "public_id"`). Use `common.models` mixins: `TimeStampedModel`,
+  `PublicIdModel`, `SoftDeleteModel`, `AppendOnlyModel`.
+- Money: `DecimalField(max_digits=12, decimal_places=2)`, never float. BDT.
+- Financial rows are immutable: `InvoiceLine`, `LedgerEntry`, `StatusHistory`, `AuditLog` are
+  `AppendOnlyModel` (save-on-existing/delete raise). Corrections = new adjustment entries.
+  Balance is always computed from `billing_ledger_entry` (`billing.selectors.current_balance`).
+- FK on financial/audit tables: `PROTECT`. Soft delete (customers, plans, devices): `deleted_at`.
+- MAC: always via `common.mac.normalize_mac` (`aa:bb:cc:dd:ee:ff`); one active MAC per connection
+  across the system (partial unique constraint).
+- Secrets: never in code/logs/DB plain. PPPoE password → Fernet-encrypted `Connection.password_ref`
+  (TextField; ciphertext > 100 chars). Device/bKash creds → `common.secrets_store.get_credential(key)`
+  reading env `VAULT_<KEY>` JSON (placeholder for a real vault).
+- RBAC: `common.permissions.HasRole` + view attribute `allowed_roles`; deny by default;
+  superuser passes. Roles seeded by migration `accounts/0002_seed_roles`: admin, billing, support, noc.
+- API: `/api/v1/`, pagination on, write endpoints for money require `Idempotency-Key` header
+  (stored as `"<user_pk>:<key>"`). Throttle scopes: `payment` 10/min, `bkash_callback` 60/min.
+- Device/gateway calls: timeouts, retries with backoff+jitter, never block the request thread.
+
+## 5. Decisions / deviations already made (do not undo without asking the user)
+1. DB = PostgreSQL (per PRD). The user's generic preferences mention MySQL; PRD wins here.
+2. `Connection.nas` FK → `network.Device` added (not in PRD table) — needed to know which MikroTik
+   terminates the PPPoE session.
+3. MAC stored as normalised `CharField(17)` (not Postgres `macaddr`) so tests run on SQLite.
+4. Connection status changes ONLY via actions (`activate`/`suspend`/`disconnect`, `reason`
+   required); no DELETE on connections. Allowed transitions in `connections/views.py`.
+5. Provisioning is desired-state reconciliation: `connections.provisioning.sync_connection` reads
+   current DB state and pushes it (pending/disconnected → remove; active → enabled; suspended →
+   disabled + session kick). Idempotent and order-independent.
+6. Auto-restore only for connections whose last history reason is `auto:overdue`; manual
+   suspensions are never auto-restored. Partial payment keeps the connection suspended.
+7. bKash callback is untrusted: payment settles only when Execute/Query returns `Completed` AND
+   amount + merchantInvoiceNumber match. A gateway-confirmed payment settles even if we had already
+   marked it failed (`settle_payment(gateway_verified=True)`), so money is never lost.
+8. Generic 24h pending-expiry job excludes bKash; bKash is resolved by `verify_pending_bkash`.
+
+## 6. How key flows work (read before touching)
+- Invoices: `billing.services.generate_invoice(conn, month)` — idempotent per (connection, month),
+  price from `plans.selectors.price_on` (price history), VAT, ledger debit. Beat: 1st of month 01:00.
+- Payments: `payments.services.record_payment` (cash/bank) → `settle_payment` → allocate oldest
+  open invoices → ledger credit → `connections.services.restore_paid`.
+- bKash: `payments.bkash.start_checkout` → bKash page → `BkashCallbackView` → `handle_callback`
+  (Execute) → `_apply_result` → `settle_payment`. Timeout → `unknown` → `verify_pending_bkash`
+  (every 5 min) → `resolve` (Query). Abandoned >24h → failed. Client: `integrations/bkash/client.py`.
+- Device sync: `change_status` → `enqueue_sync` (on_commit) → `sync_connection_task` (retries ×6)
+  → adapters from `settings.NETWORK_PROVISIONERS` (`mikrotik`, `radius`, `fake`).
+  `integrations/resilience.py`: per-device lock + circuit breaker (5 fails → open 120 s).
+  Every attempt → `core.AuditLog`. `resync_failed_connections` every 10 min is the safety net.
+- Beat schedule lives in `config/settings/base.py` (`CELERY_BEAT_SCHEDULE`).
+
+## 7. Roadmap checklist (PRD §9.1) — tick when done, add new items as discovered
+Phase 0
+- [x] Repo layout, Docker compose, CI, .env.example, pre-commit
+Phase 1 – MVP
+- [x] Models: customers, zones, resellers, plans + price history, connections, MACs, status history
+- [x] Billing: invoices, lines, append-only ledger, monthly invoice Celery job
+- [x] Payments: cash/bank API with idempotency, allocation, auto-restore
+- [x] REST API + RBAC: customers, plans (+prices), connections (+actions, MACs, resync), invoices
+- [x] MikroTik (PPP secret) + FreeRADIUS (SQL + Disconnect-Request) provisioning, auto-suspend
+- [x] bKash Tokenized Checkout (create/execute/query, reconciliation job)
+- [ ] Network device + credential-ref REST API (now only via Django admin/shell)
+- [ ] Staff user management API (assign roles) + JWT login test
+- [ ] Basic CRM tickets (crm_ticket, crm_ticket_event, SLA policy) — PRD §4.3, §10.5
+- [ ] Billing adjustments (discount/late fee/credit note with approval) — PRD §10.4
+- [ ] Audit log for all staff writes (not only device sync) — PRD §8
+- [ ] Web UI: login, customers, connections, invoices, payments (PRD §11–§12 rules, brand §12.5)
+- [ ] Django admin registrations for all models
+- [ ] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
+- [ ] docker-compose: FreeRADIUS DB + schema; `suspended` group (Auth-Type Reject) + plan groups
+- [ ] Verify on real hardware/sandbox: MikroTik staging router, FreeRADIUS, bKash sandbox
+Phase 2: SNMP/OLT (V-SOL V1600D4-L/D8, ~100 OLTs, mixed firmware, capability probe), alerts,
+MAC-mismatch flagging, customer app, staff app, SMS (provider not chosen yet), customer self-pay bKash.
+Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
+Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
+
+## 8. Progress log (newest last; one entry per work session)
+- Phase 0 scaffold (commit e162c23).
+- Phase 1 core models + billing/payment services (cd44afe).
+- REST API + RBAC + Celery billing jobs (0d8f81f, OpenAPI fix after).
+- Connection API + role seed (2c8bb3f).
+- MikroTik/RADIUS provisioning + auto suspend/restore (71a46a3).
+- bKash Tokenized Checkout (9d0a337). Tests: 40 passing.
+- Next suggested: network device API + staff user/role API, then CRM tickets, then web UI.
+
+## 9. Pitfalls already hit (avoid repeating)
+- `black` reformats lines; scripted string replacements after formatting may silently not match —
+  re-check the file (this once left `password_ref` as CharField(100), which breaks on Postgres).
+- `transaction.on_commit` callbacks don't run in pytest by default: use the
+  `django_capture_on_commit_callbacks(execute=True)` fixture.
+- Catching `IntegrityError` inside a request/test transaction: wrap the write in its own
+  `transaction.atomic()` or the outer transaction breaks.
+- Queryset `.update()` does not refresh in-memory instances — update the instance too or refresh.
+- `config/settings/base.py` requires env `DJANGO_SECRET_KEY` and `FIELD_ENCRYPTION_KEY`;
+  `test.py` sets defaults for the key and `NETWORK_PROVISIONERS=fake` before importing base.
+- RADIUS DB alias exists only when `radius` is in `NETWORK_PROVISIONERS`; `common.db_router`
+  blocks migrations on it (it is written with raw SQL to the standard FreeRADIUS schema).
+- Never trust bKash callback query params; never blind-fail a bKash payment without Query.
+- Ruff excludes `*/migrations/*`; don't hand-edit generated migrations for style.

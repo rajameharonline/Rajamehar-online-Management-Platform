@@ -1,0 +1,46 @@
+"""Payments and allocations (PRD §10.4)."""
+
+from django.conf import settings
+from django.db import models
+
+from common.models import PublicIdModel, TimeStampedModel
+
+
+class Payment(PublicIdModel, TimeStampedModel):
+    class Method(models.TextChoices):
+        CASH = "cash"
+        BKASH = "bkash"
+        NAGAD = "nagad"
+        BANK = "bank"
+        WALLET = "wallet"
+
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        SUCCESS = "success"
+        FAILED = "failed"
+        REFUNDED = "refunded"
+
+    customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT)
+    method = models.CharField(max_length=10, choices=Method.choices)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT
+    )
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    paid_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=200, blank=True)
+    idempotency_key = models.CharField(max_length=100, unique=True, null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["customer", "paid_at"])]
+
+
+class Allocation(TimeStampedModel):
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="allocations")
+    invoice = models.ForeignKey("billing.Invoice", on_delete=models.PROTECT)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["payment", "invoice"], name="uniq_alloc")]

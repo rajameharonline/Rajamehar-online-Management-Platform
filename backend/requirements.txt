@@ -10,3 +10,4 @@ gunicorn>=22.0
 librouteros>=4.2
 pyrad>=2.4
 cryptography>=43.0
+requests>=2.32

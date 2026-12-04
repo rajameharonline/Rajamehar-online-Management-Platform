@@ -15,3 +15,15 @@ class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
         fields = ["id", "method", "amount", "status", "paid_at"]
+
+
+class BkashCreateSerializer(serializers.Serializer):
+    customer = serializers.UUIDField()
+    amount = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=1, max_value=100000
+    )
+
+
+class BkashCreateResponseSerializer(serializers.Serializer):
+    payment = serializers.UUIDField()
+    bkash_url = serializers.URLField()

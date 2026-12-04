@@ -123,7 +123,7 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 25,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"anon": "10/min", "payment": "10/min"},
+    "DEFAULT_THROTTLE_RATES": {"anon": "10/min", "payment": "10/min", "bkash_callback": "60/min"},
 }
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
@@ -157,6 +157,10 @@ CELERY_BEAT_SCHEDULE.update(
         },
     }
 )
+CELERY_BEAT_SCHEDULE["verify-pending-bkash"] = {
+    "task": "apps.payments.tasks.verify_pending_bkash",
+    "schedule": crontab(minute="*/5"),
+}
 CELERY_TIMEZONE = TIME_ZONE
 
 # Network provisioning (PRD §5)
@@ -174,3 +178,10 @@ if "radius" in NETWORK_PROVISIONERS:
         "PORT": env("RADIUS_DB_PORT", "5432"),
     }
 DATABASE_ROUTERS = ["common.db_router.RadiusRouter"]
+
+# bKash Tokenized Checkout (credentials via vault key "bkash")
+BKASH_BASE_URL = env("BKASH_BASE_URL", "https://tokenized.sandbox.bka.sh/v1.2.0-beta")
+BKASH_CALLBACK_URL = env(
+    "BKASH_CALLBACK_URL", "http://localhost:8000/api/v1/payments/bkash/callback/"
+)
+BKASH_RESULT_URL = env("BKASH_RESULT_URL", "http://localhost:5173/payment/result")

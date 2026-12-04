@@ -11,7 +11,7 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check . && black --check .
       - run: pytest
-        env: {DJANGO_SECRET_KEY: ci, REDIS_URL: "redis://localhost:6379/0"}
+        env: {DJANGO_SECRET_KEY: ci-only-insecure-key-0123456789abcdef0123, REDIS_URL: "redis://localhost:6379/0"}
   frontend:
     runs-on: ubuntu-latest
     defaults: {run: {working-directory: frontend}}

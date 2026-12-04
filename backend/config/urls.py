@@ -8,6 +8,7 @@ from apps.core.views import health
 api_v1 = [
     path("auth/token/", TokenObtainPairView.as_view()),
     path("auth/token/refresh/", TokenRefreshView.as_view()),
+    path("accounts/", include("apps.accounts.urls")),
     path("customers/", include("apps.customers.urls")),
     path("plans/", include("apps.plans.urls")),
     path("connections/", include("apps.connections.urls")),

@@ -51,8 +51,15 @@ OpenAPI 0 errors, commit + push.
 - Secrets: never in code/logs/DB plain. PPPoE password → Fernet-encrypted `Connection.password_ref`
   (TextField; ciphertext > 100 chars). Device/bKash creds → `common.secrets_store.get_credential(key)`
   reading env `VAULT_<KEY>` JSON (placeholder for a real vault).
-- RBAC: `common.permissions.HasRole` + view attribute `allowed_roles`; deny by default;
-  superuser passes. Roles seeded by migration `accounts/0002_seed_roles`: admin, billing, support, noc.
+- RBAC: `common.permissions.HasRole` + view attribute `allowed_roles` (may be a property that
+  depends on `request.method`, see `network/views.py`); deny by default; superuser passes.
+  Staff API: admin-only, no delete (deactivate), admins can't see/edit superusers, can't
+  deactivate themselves or drop their own admin role; passwords only via `set_password` action
+  and Django password validators.
+- Audit: call `apps.core.services.audit(user, action, entity, entity_id, detail)` on every staff
+  write; never put secrets in `detail`.
+- Devices: `mgmt_ip` is `inet` on Postgres — never filter it with a non-IP string.
+  Device delete is soft and refused while connections use it as `nas`. Roles seeded by migration `accounts/0002_seed_roles`: admin, billing, support, noc.
 - API: `/api/v1/`, pagination on, write endpoints for money require `Idempotency-Key` header
   (stored as `"<user_pk>:<key>"`). Throttle scopes: `payment` 10/min, `bkash_callback` 60/min.
 - Device/gateway calls: timeouts, retries with backoff+jitter, never block the request thread.
@@ -98,11 +105,12 @@ Phase 1 – MVP
 - [x] REST API + RBAC: customers, plans (+prices), connections (+actions, MACs, resync), invoices
 - [x] MikroTik (PPP secret) + FreeRADIUS (SQL + Disconnect-Request) provisioning, auto-suspend
 - [x] bKash Tokenized Checkout (create/execute/query, reconciliation job)
-- [ ] Network device + credential-ref REST API (now only via Django admin/shell)
-- [ ] Staff user management API (assign roles) + JWT login test
+- [x] Network device + credential-ref REST API (`/api/v1/network/devices|credentials/`)
+- [x] Staff user management API (`/api/v1/accounts/staff|roles|me/`) + JWT login test
 - [ ] Basic CRM tickets (crm_ticket, crm_ticket_event, SLA policy) — PRD §4.3, §10.5
 - [ ] Billing adjustments (discount/late fee/credit note with approval) — PRD §10.4
-- [ ] Audit log for all staff writes (not only device sync) — PRD §8
+- [ ] Audit log for all staff writes — done for devices, credentials, staff, device sync;
+  still missing for customers, plans, connections edits, payments (use `core.services.audit`)
 - [ ] Web UI: login, customers, connections, invoices, payments (PRD §11–§12 rules, brand §12.5)
 - [ ] Django admin registrations for all models
 - [ ] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
@@ -120,7 +128,9 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Connection API + role seed (2c8bb3f).
 - MikroTik/RADIUS provisioning + auto suspend/restore (71a46a3).
 - bKash Tokenized Checkout (9d0a337). Tests: 40 passing.
-- Next suggested: network device API + staff user/role API, then CRM tickets, then web UI.
+- Network device/credential API + staff/role/me API + `core.services.audit` (see git log).
+  Tests: 50 passing.
+- Next suggested: CRM tickets, then audit on remaining writes, then web UI.
 
 ## 9. Pitfalls already hit (avoid repeating)
 - `black` reformats lines; scripted string replacements after formatting may silently not match —

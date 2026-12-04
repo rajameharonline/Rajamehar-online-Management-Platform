@@ -4,6 +4,8 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from celery.schedules import crontab
+
 BASE_DIR = Path(__file__).resolve().parents[2]
 
 
@@ -121,10 +123,22 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 25,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"anon": "10/min"},
+    "DEFAULT_THROTTLE_RATES": {"anon": "10/min", "payment": "10/min"},
 }
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
 }
 SPECTACULAR_SETTINGS = {"TITLE": "Rajamehar Online ISP API", "VERSION": "1.0.0"}
+
+CELERY_BEAT_SCHEDULE = {
+    "monthly-invoices": {
+        "task": "apps.billing.tasks.generate_monthly_invoices_task",
+        "schedule": crontab(minute=0, hour=1, day_of_month=1),  # 01:00 on the 1st (Asia/Dhaka)
+    },
+    "expire-pending-payments": {
+        "task": "apps.payments.tasks.expire_stale_pending_payments",
+        "schedule": crontab(minute=30),
+    },
+}
+CELERY_TIMEZONE = TIME_ZONE

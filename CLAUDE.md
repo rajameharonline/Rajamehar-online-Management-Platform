@@ -17,7 +17,8 @@ checklist) at the end of its work. Keep entries short and factual.
 - `backend/integrations/` — ALL external calls (MikroTik, FreeRADIUS, bKash, later OLT/SMS) live
   here as adapters. Apps never import vendor libraries directly.
 - `backend/common/` — base models, MAC normaliser, crypto, permissions, secrets store, DB router.
-- `frontend/` React (Vite) + TypeScript strict + Tailwind + TanStack Query (only a stub page now).
+- `frontend/` React (Vite) + TypeScript strict + Tailwind + TanStack Query + React Router.
+  See §10 for the built pages/components and what is still missing.
 - `mobile/` React Native — not started (Phase 2), README only.
 - `docker-compose.yml` (db, redis, api, worker, beat), `.env.example`, `.github/workflows/ci.yml`.
 - Git: work on branch `claude/prd-projector-setup-uy7ugt` (it is currently also the repo's
@@ -113,7 +114,8 @@ Phase 1 – MVP
 - [ ] Billing adjustments (discount/late fee/credit note with approval) — PRD §10.4
 - [x] Audit log for all staff writes (customers, plans, connections, payments/bKash,
   devices, credentials, staff, device sync) via `common.audit_mixin.AuditedMixin`
-- [ ] Web UI: login, customers, connections, invoices, payments (PRD §11–§12 rules, brand §12.5)
+- [x] Web UI started: login, dashboard, customers (list/detail/form), connections
+  (list/detail+actions), invoices (list), payments (list), tickets (list/detail) — see §10
 - [ ] Django admin registrations for all models
 - [ ] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
 - [ ] docker-compose: FreeRADIUS DB + schema; `suspended` group (Auth-Type Reject) + plan groups
@@ -147,6 +149,43 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   Tests: 58 passing.
 - Next suggested: web UI (login, customers, connections, invoices, payments) per PRD §11–§12.
 
+## 10. Frontend architecture (what exists, what to build next)
+Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
+Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
+`VITE_API_BASE_URL` (default `/api/v1`), see `.env.example`.
+
+Design system (PRD §12, tokens in `tailwind.config.js` matching §12.5.1 exactly):
+- `components/ui/`: Icon, Button, StatusBadge (the ONLY place status colors are chosen —
+  never hardcode a status color elsewhere), format.tsx (Money/DateText/MacText), States.tsx
+  (Skeleton/EmptyState/ErrorState — every data view must use these three), Toast, FormField/
+  TextInput/Select, Dialog/ConfirmDialog, Tabs, StatCard, PermissionGate.
+- `components/table/`: DataTable (the only place a `<table>` tag may appear — row height 40px,
+  sticky header, numbers right-aligned+tabular-nums, see PRD §12.6), Column<T> type, Pagination,
+  FilterBar. A new page defines only its `columns` array (see `pages/customers/columns.tsx`).
+- `components/layout/`: AppLayout (navy Sidebar + Topbar + content), PageHeader, RequireAuth
+  (route guard, redirects to /login).
+- `api/client.ts`: fetch wrapper, JWT header, one silent refresh-token retry on 401.
+  `api/auth.ts`: login/logout/me. `hooks/useAuth.tsx`: session context. `hooks/usePaginatedQuery.ts`:
+  wraps TanStack Query + page/search state for any `/x/?page=&search=` list endpoint.
+- Every page folder: `XxxPage.tsx` only composes; `columns.tsx` / `useXxx.ts` hold the rest
+  (PRD §11.1 layering applies to frontend too).
+
+Built: `/login`, `/` (dashboard, 4 StatCards), `/customers` (list+search, new, detail with
+তথ্য/বিল/সংযোগ/টিকেট tabs), `/connections` (list, detail with activate/suspend/disconnect via
+ConfirmDialog+reason, MAC list), `/invoices` (list), `/payments` (list), `/tickets` (list,
+detail with comment box + status dropdown + timeline).
+
+NOT built yet (do these next, in roughly this order):
+- Connection create form, invoice/payment detail pages, ticket create form, lead pages
+- Network device/credential pages (admin), staff/role management page
+- Plan management page (plans + price history)
+- Bengali i18n file (text is inline Bengali in components right now, not centralized —
+  PRD §11.1 says texts belong in an i18n file; revisit if English is ever needed)
+- Storybook (PRD §11.6, marked P2)
+- Logo component + actual SVG brand assets (`assets/brand/`) — PageHeader/Sidebar use text only
+- Mobile breakpoints beyond Tailwind defaults (PRD §12.7 responsive rules not yet audited)
+- Toast is not yet wired into most mutations (only ConnectionActionBar uses it)
+
 ## 9. Pitfalls already hit (avoid repeating)
 - `black` reformats lines; scripted string replacements after formatting may silently not match —
   re-check the file (this once left `password_ref` as CharField(100), which breaks on Postgres).
@@ -161,3 +200,14 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   blocks migrations on it (it is written with raw SQL to the standard FreeRADIUS schema).
 - Never trust bKash callback query params; never blind-fail a bKash payment without Query.
 - Ruff excludes `*/migrations/*`; don't hand-edit generated migrations for style.
+- A `/** ... */` block comment containing a literal `*/` substring (e.g. a path like
+  `apps/*/serializers.py`) breaks TypeScript parsing — write it some other way.
+  `className={fixedClass} {...props}` puts `fixedClass` LAST if props has no className, but a
+  passed-in `className` prop overrides it entirely unless the component merges them itself
+  (see `components/ui/FormField.tsx`'s `TextInput`/`Select`).
+  A Tailwind class built with a template literal (`` `text-${align}` ``) is invisible to
+  Tailwind's scanner — write complete class names and pick between them at runtime instead
+  (see `components/table/DataTable.tsx`).
+- When screenshot-testing a React page with Playwright, `waitForLoadState('networkidle')`
+  can fire before React has repainted with the resolved query state — wait for actual content
+  (`page.waitForSelector('text=...')`) before taking the screenshot, not just network idle.

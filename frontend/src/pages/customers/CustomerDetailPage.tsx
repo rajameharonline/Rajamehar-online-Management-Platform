@@ -1,0 +1,41 @@
+/** Detail template: PageHeader + summary card + Tabs (তথ্য/বিল/সংযোগ/টিকেট) (PRD §12.4). */
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
+
+import PageHeader from '../../components/layout/PageHeader';
+import Tabs from '../../components/ui/Tabs';
+import { ErrorState, Skeleton } from '../../components/ui/States';
+import CustomerSummaryCard from './CustomerSummaryCard';
+import CustomerConnectionsTab from './tabs/CustomerConnectionsTab';
+import CustomerInfoTab from './tabs/CustomerInfoTab';
+import CustomerInvoicesTab from './tabs/CustomerInvoicesTab';
+import CustomerTicketsTab from './tabs/CustomerTicketsTab';
+import { useCustomer } from './useCustomer';
+
+const TABS = [
+  { value: 'info', label: 'তথ্য' },
+  { value: 'invoices', label: 'বিল' },
+  { value: 'connections', label: 'সংযোগ' },
+  { value: 'tickets', label: 'টিকেট' },
+];
+
+export default function CustomerDetailPage() {
+  const { id = '' } = useParams();
+  const { data: customer, isLoading, error } = useCustomer(id);
+  const [tab, setTab] = useState('info');
+
+  if (isLoading) return <Skeleton rows={6} />;
+  if (error || !customer) return <ErrorState message="গ্রাহক পাওয়া যায়নি" />;
+
+  return (
+    <div>
+      <PageHeader title={customer.name} breadcrumbs={['গ্রাহক']} />
+      <CustomerSummaryCard customer={customer} />
+      <Tabs items={TABS} value={tab} onChange={setTab} />
+      {tab === 'info' && <CustomerInfoTab customer={customer} />}
+      {tab === 'invoices' && <CustomerInvoicesTab customerId={customer.id} />}
+      {tab === 'connections' && <CustomerConnectionsTab customerId={customer.id} />}
+      {tab === 'tickets' && <CustomerTicketsTab customerId={customer.id} />}
+    </div>
+  );
+}

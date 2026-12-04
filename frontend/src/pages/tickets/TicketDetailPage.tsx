@@ -1,0 +1,64 @@
+/** Detail-style page without tabs: summary + action bar + timeline. */
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
+
+import PageHeader from '../../components/layout/PageHeader';
+import Button from '../../components/ui/Button';
+import { FormField, Select, TextInput } from '../../components/ui/FormField';
+import { ErrorState, Skeleton } from '../../components/ui/States';
+import StatusBadge from '../../components/ui/StatusBadge';
+import TicketTimeline from './TicketTimeline';
+import { useAddComment, useChangeStatus, useTicket } from './useTicket';
+
+const STATUS_OPTIONS = ['open', 'in_progress', 'escalated', 'resolved', 'closed'] as const;
+
+export default function TicketDetailPage() {
+  const { id = '' } = useParams();
+  const { data: ticket, isLoading, error } = useTicket(id);
+  const addComment = useAddComment(id);
+  const changeStatus = useChangeStatus(id);
+  const [comment, setComment] = useState('');
+
+  if (isLoading) return <Skeleton rows={6} />;
+  if (error || !ticket) return <ErrorState message="টিকেট পাওয়া যায়নি" />;
+
+  const submitComment = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!comment.trim()) return;
+    addComment.mutate(comment, { onSuccess: () => setComment('') });
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title={ticket.ticket_no}
+        breadcrumbs={['টিকেট']}
+        actions={
+          <div className="flex items-center gap-2">
+            <StatusBadge status={ticket.priority} />
+            <Select
+              value={ticket.status}
+              disabled={['resolved', 'closed'].includes(ticket.status)}
+              onChange={(e) => changeStatus.mutate(e.target.value as (typeof STATUS_OPTIONS)[number])}
+            >
+              {STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
+          </div>
+        }
+      />
+      <form onSubmit={submitComment} className="mb-4 flex items-end gap-2">
+        <FormField label="নোট যুক্ত করুন">
+          <TextInput value={comment} onChange={(e) => setComment(e.target.value)} className="w-80" />
+        </FormField>
+        <Button type="submit" isLoading={addComment.isPending}>
+          যুক্ত করুন
+        </Button>
+      </form>
+      <TicketTimeline events={ticket.events} />
+    </div>
+  );
+}

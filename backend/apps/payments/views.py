@@ -5,6 +5,7 @@ from django.http import HttpResponseRedirect
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.generics import get_object_or_404
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -13,6 +14,7 @@ from rest_framework.views import APIView
 from apps.core.services import audit
 from apps.customers.models import Customer
 from apps.payments.bkash import handle_callback, start_checkout
+from apps.payments.models import Payment
 from apps.payments.serializers import (
     BkashCreateResponseSerializer,
     BkashCreateSerializer,
@@ -20,17 +22,32 @@ from apps.payments.serializers import (
     PaymentSerializer,
 )
 from apps.payments.services import record_payment
-from common.permissions import ADMIN, BILLING, HasRole
+from common.permissions import ADMIN, BILLING, SUPPORT, HasRole
 from integrations.bkash.client import BkashError, BkashTimeout
 
 
 class PaymentCreateView(APIView):
-    """Manual (cash/bank) payment. Idempotency-Key header is mandatory."""
+    """Manual (cash/bank) payment creation, and a read-only list for the payments page.
+    Idempotency-Key header is mandatory for POST."""
 
     permission_classes = [HasRole]
-    allowed_roles = [ADMIN, BILLING]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "payment"
+
+    @property
+    def allowed_roles(self):
+        return [ADMIN, BILLING, SUPPORT] if self.request.method == "GET" else [ADMIN, BILLING]
+
+    @extend_schema(responses={200: PaymentSerializer(many=True)})
+    def get(self, request):
+        qs = Payment.objects.select_related("customer").order_by("-created_at")
+        customer = request.query_params.get("customer")
+        if customer:
+            qs = qs.filter(customer__public_id=customer)
+        paginator = PageNumberPagination()
+        paginator.page_size = 25
+        page = paginator.paginate_queryset(qs, request)
+        return paginator.get_paginated_response(PaymentSerializer(page, many=True).data)
 
     @extend_schema(request=PaymentCreateSerializer, responses={201: PaymentSerializer})
     def post(self, request):

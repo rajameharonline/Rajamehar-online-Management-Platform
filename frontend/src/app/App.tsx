@@ -1,12 +1,38 @@
-// Router: one route per page; RBAC guards are added here.
+/** Router: one route per page; RBAC guards live in the sidebar + PermissionGate. */
 import { Route, Routes } from 'react-router-dom';
 
+import AppLayout from '../components/layout/AppLayout';
+import RequireAuth from '../components/layout/RequireAuth';
+import ConnectionDetailPage from '../pages/connections/ConnectionDetailPage';
+import ConnectionsListPage from '../pages/connections/ConnectionsListPage';
+import CustomerDetailPage from '../pages/customers/CustomerDetailPage';
+import CustomerFormPage from '../pages/customers/CustomerFormPage';
+import CustomersListPage from '../pages/customers/CustomersListPage';
 import DashboardPage from '../pages/dashboard/DashboardPage';
+import InvoicesListPage from '../pages/invoices/InvoicesListPage';
+import LoginPage from '../pages/login/LoginPage';
+import PaymentsListPage from '../pages/payments/PaymentsListPage';
+import TicketDetailPage from '../pages/tickets/TicketDetailPage';
+import TicketsListPage from '../pages/tickets/TicketsListPage';
 
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<DashboardPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/customers" element={<CustomersListPage />} />
+          <Route path="/customers/new" element={<CustomerFormPage />} />
+          <Route path="/customers/:id" element={<CustomerDetailPage />} />
+          <Route path="/connections" element={<ConnectionsListPage />} />
+          <Route path="/connections/:id" element={<ConnectionDetailPage />} />
+          <Route path="/invoices" element={<InvoicesListPage />} />
+          <Route path="/payments" element={<PaymentsListPage />} />
+          <Route path="/tickets" element={<TicketsListPage />} />
+          <Route path="/tickets/:id" element={<TicketDetailPage />} />
+        </Route>
+      </Route>
     </Routes>
   );
 }

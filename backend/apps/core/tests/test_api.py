@@ -84,6 +84,20 @@ def test_payment_api_idempotency(active_conn):
     assert client_for("support").post("/api/v1/payments/", body, format="json").status_code == 403
 
 
+def test_payment_list_is_readable_by_support_filtered_by_customer(active_conn):
+    c = client_for("billing")
+    body = {"customer": str(active_conn.customer.public_id), "amount": "500", "method": "cash"}
+    c.post("/api/v1/payments/", body, format="json", headers={"Idempotency-Key": "k2"})
+    support = client_for("support")
+    r = support.get(f"/api/v1/payments/?customer={active_conn.customer.public_id}")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["count"] == 1 and data["results"][0]["customer"] == str(
+        active_conn.customer.public_id
+    )
+    assert client_for("noc").get("/api/v1/payments/").status_code == 403
+
+
 def test_expire_task(active_conn):
     assert expire_stale_pending_payments() == 0
 

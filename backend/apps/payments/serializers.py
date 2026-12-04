@@ -11,10 +11,11 @@ class PaymentCreateSerializer(serializers.Serializer):
 
 class PaymentSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(source="public_id", read_only=True)
+    customer = serializers.UUIDField(source="customer.public_id", read_only=True)
 
     class Meta:
         model = Payment
-        fields = ["id", "method", "amount", "status", "paid_at"]
+        fields = ["id", "customer", "method", "amount", "status", "paid_at"]
 
 
 class BkashCreateSerializer(serializers.Serializer):

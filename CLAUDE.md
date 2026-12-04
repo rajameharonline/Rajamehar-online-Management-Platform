@@ -107,7 +107,7 @@ Phase 1 – MVP
 - [x] bKash Tokenized Checkout (create/execute/query, reconciliation job)
 - [x] Network device + credential-ref REST API (`/api/v1/network/devices|credentials/`)
 - [x] Staff user management API (`/api/v1/accounts/staff|roles|me/`) + JWT login test
-- [ ] Basic CRM tickets (crm_ticket, crm_ticket_event, SLA policy) — PRD §4.3, §10.5
+- [x] Basic CRM tickets + leads (crm_ticket, crm_ticket_event, SLA policy, crm_lead) — PRD §4.3, §10.5
 - [ ] Billing adjustments (discount/late fee/credit note with approval) — PRD §10.4
 - [ ] Audit log for all staff writes — done for devices, credentials, staff, device sync;
   still missing for customers, plans, connections edits, payments (use `core.services.audit`)
@@ -130,7 +130,14 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - bKash Tokenized Checkout (9d0a337). Tests: 40 passing.
 - Network device/credential API + staff/role/me API + `core.services.audit` (see git log).
   Tests: 50 passing.
-- Next suggested: CRM tickets, then audit on remaining writes, then web UI.
+- CRM tickets + leads: `/api/v1/crm/tickets|leads|categories|sla-policies/`. Ticket status/
+  assignment change only via actions (`comment`, `assign`, `status`); every change is an
+  append-only `TicketEvent`. SLA `sla_due_at` computed from `SlaPolicy(category, priority)` at
+  creation if a policy exists, else null. Closed tickets (resolved/closed) reject further status
+  changes (409). Lead `convert` action sets `converted_customer` + status. Work orders, incidents
+  and the client timeline (PRD §10.5 crm_work_order, monitoring_incident) are NOT built — P1/P2.
+  Tests: 57 passing.
+- Next suggested: audit on remaining writes (customers/plans/connections/payments), then web UI.
 
 ## 9. Pitfalls already hit (avoid repeating)
 - `black` reformats lines; scripted string replacements after formatting may silently not match —

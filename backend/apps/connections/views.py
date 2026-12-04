@@ -1,0 +1,75 @@
+from django.db import IntegrityError, transaction
+from drf_spectacular.utils import extend_schema
+from rest_framework import viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from apps.connections.models import Connection
+from apps.connections.serializers import (
+    ConnectionSerializer,
+    MacSerializer,
+    StatusChangeSerializer,
+)
+from apps.connections.services import change_status
+from common.permissions import ADMIN, BILLING, NOC, SUPPORT, HasRole
+
+ALLOWED_TRANSITIONS = {
+    "activate": ({"pending", "suspended"}, Connection.Status.ACTIVE),
+    "suspend": ({"active"}, Connection.Status.SUSPENDED),
+    "disconnect": ({"active", "suspended", "pending"}, Connection.Status.DISCONNECTED),
+}
+
+
+class ConnectionViewSet(viewsets.ModelViewSet):
+    serializer_class = ConnectionSerializer
+    permission_classes = [HasRole]
+    allowed_roles = [ADMIN, BILLING, SUPPORT, NOC]
+    lookup_field = "public_id"
+    http_method_names = ["get", "post", "patch", "head", "options"]  # no delete: disconnect instead
+
+    def get_queryset(self):
+        qs = Connection.objects.select_related("customer").prefetch_related("macs").order_by("id")
+        p = self.request.query_params
+        if p.get("status"):
+            qs = qs.filter(status=p["status"])
+        if p.get("customer"):
+            qs = qs.filter(customer__public_id=p["customer"])
+        return qs
+
+    def _transition(self, request, name):
+        conn = self.get_object()
+        allowed_from, target = ALLOWED_TRANSITIONS[name]
+        if conn.status not in allowed_from:
+            return Response({"detail": f"Cannot {name} a {conn.status} connection"}, status=409)
+        ser = StatusChangeSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        change_status(conn, target, ser.validated_data["reason"], by=request.user)
+        return Response(self.get_serializer(conn).data)
+
+    @extend_schema(request=StatusChangeSerializer)
+    @action(detail=True, methods=["post"])
+    def activate(self, request, public_id=None):
+        return self._transition(request, "activate")
+
+    @extend_schema(request=StatusChangeSerializer)
+    @action(detail=True, methods=["post"])
+    def suspend(self, request, public_id=None):
+        return self._transition(request, "suspend")
+
+    @extend_schema(request=StatusChangeSerializer)
+    @action(detail=True, methods=["post"])
+    def disconnect(self, request, public_id=None):
+        return self._transition(request, "disconnect")
+
+    @extend_schema(request=MacSerializer, responses=MacSerializer)
+    @action(detail=True, methods=["post"])
+    def macs(self, request, public_id=None):
+        conn = self.get_object()
+        ser = MacSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                ser.save(connection=conn)
+        except IntegrityError:
+            return Response({"detail": "MAC already active on another connection"}, status=409)
+        return Response(ser.data, status=201)

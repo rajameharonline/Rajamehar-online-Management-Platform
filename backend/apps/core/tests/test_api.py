@@ -86,3 +86,63 @@ def test_payment_api_idempotency(active_conn):
 
 def test_expire_task(active_conn):
     assert expire_stale_pending_payments() == 0
+
+
+@pytest.mark.django_db
+def test_audit_covers_customer_plan_connection_payment_writes():
+    """Regression: every staff write to money/network-adjacent entities must be audited."""
+    from apps.core.models import AuditLog
+
+    admin = client_for("admin")
+    cust = admin.post(
+        "/api/v1/customers/", {"customer_code": "AUD1", "name": "Audit", "phone": "019"}
+    ).json()
+    assert AuditLog.objects.filter(entity="customer", action="create").exists()
+    admin.patch(f"/api/v1/customers/{cust['id']}/", {"name": "Audit2"}, format="json")
+    assert AuditLog.objects.filter(entity="customer", action="update").exists()
+    admin.delete(f"/api/v1/customers/{cust['id']}/")
+    assert AuditLog.objects.filter(entity="customer", action="delete").exists()
+
+    plan = admin.post(
+        "/api/v1/plans/",
+        {"name": "AuditPlan", "download_kbps": 1, "upload_kbps": 1, "billing_type": "postpaid"},
+    ).json()
+    assert AuditLog.objects.filter(entity="plan", action="create").exists()
+    admin.post(
+        f"/api/v1/plans/{plan['id']}/prices/", {"price": "100", "effective_from": "2026-01-01"}
+    )
+    assert AuditLog.objects.filter(entity="plan", action="add_price").exists()
+    admin.delete(f"/api/v1/plans/{plan['id']}/")
+    assert AuditLog.objects.filter(entity="plan", action="delete").exists()
+
+    cust2 = admin.post(
+        "/api/v1/customers/", {"customer_code": "AUD2", "name": "Audit3", "phone": "020"}
+    ).json()
+    plan2 = admin.post(
+        "/api/v1/plans/",
+        {"name": "AuditPlan2", "download_kbps": 1, "upload_kbps": 1, "billing_type": "postpaid"},
+    ).json()
+    conn = admin.post(
+        "/api/v1/connections/",
+        {"customer": cust2["id"], "plan": plan2["id"], "pppoe_username": "audituser"},
+        format="json",
+    ).json()
+    assert AuditLog.objects.filter(entity="connection", action="create").exists()
+    admin.post(f"/api/v1/connections/{conn['id']}/activate/", {"reason": "install"})
+    assert AuditLog.objects.filter(entity="connection", action="activate").exists()
+    admin.post(
+        f"/api/v1/connections/{conn['id']}/macs/", {"mac": "AA:BB:CC:DD:EE:01"}, format="json"
+    )
+    assert AuditLog.objects.filter(entity="connection", action="add_mac").exists()
+    admin.patch(f"/api/v1/connections/{conn['id']}/", {"billing_day": 5}, format="json")
+    assert AuditLog.objects.filter(entity="connection", action="update").exists()
+
+    billing = client_for("billing")
+    pay = billing.post(
+        "/api/v1/payments/",
+        {"customer": cust2["id"], "amount": "10", "method": "cash"},
+        format="json",
+        headers={"Idempotency-Key": "aud1"},
+    )
+    assert pay.status_code == 201
+    assert AuditLog.objects.filter(entity="payment", action="create").exists()

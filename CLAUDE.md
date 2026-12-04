@@ -57,7 +57,9 @@ OpenAPI 0 errors, commit + push.
   deactivate themselves or drop their own admin role; passwords only via `set_password` action
   and Django password validators.
 - Audit: call `apps.core.services.audit(user, action, entity, entity_id, detail)` on every staff
-  write; never put secrets in `detail`.
+  write; never put secrets in `detail`. For a ModelViewSet, mix in `common.audit_mixin.AuditedMixin`
+  and set `entity = "..."` — it audits create/update/destroy automatically; if you override
+  `perform_destroy` (e.g. for soft delete) call `self.audit_delete(instance)` yourself.
 - Devices: `mgmt_ip` is `inet` on Postgres — never filter it with a non-IP string.
   Device delete is soft and refused while connections use it as `nas`. Roles seeded by migration `accounts/0002_seed_roles`: admin, billing, support, noc.
 - API: `/api/v1/`, pagination on, write endpoints for money require `Idempotency-Key` header
@@ -109,8 +111,8 @@ Phase 1 – MVP
 - [x] Staff user management API (`/api/v1/accounts/staff|roles|me/`) + JWT login test
 - [x] Basic CRM tickets + leads (crm_ticket, crm_ticket_event, SLA policy, crm_lead) — PRD §4.3, §10.5
 - [ ] Billing adjustments (discount/late fee/credit note with approval) — PRD §10.4
-- [ ] Audit log for all staff writes — done for devices, credentials, staff, device sync;
-  still missing for customers, plans, connections edits, payments (use `core.services.audit`)
+- [x] Audit log for all staff writes (customers, plans, connections, payments/bKash,
+  devices, credentials, staff, device sync) via `common.audit_mixin.AuditedMixin`
 - [ ] Web UI: login, customers, connections, invoices, payments (PRD §11–§12 rules, brand §12.5)
 - [ ] Django admin registrations for all models
 - [ ] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
@@ -137,7 +139,13 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   changes (409). Lead `convert` action sets `converted_customer` + status. Work orders, incidents
   and the client timeline (PRD §10.5 crm_work_order, monitoring_incident) are NOT built — P1/P2.
   Tests: 57 passing.
-- Next suggested: audit on remaining writes (customers/plans/connections/payments), then web UI.
+- Audit extended to customers, plans (+add_price), connections (+activate/suspend/disconnect/
+  add_mac/update), payments (+bkash_initiate/bkash_callback) via `common.audit_mixin.AuditedMixin`
+  (`perform_create`/`perform_update`/`perform_destroy`/`audit_delete` helper for soft-delete
+  overrides). `AuditLog.detail` now uses `DjangoJSONEncoder` so UUID/Decimal/date values in
+  `detail` don't crash — pass model instances or raw values freely, don't pre-stringify.
+  Tests: 58 passing.
+- Next suggested: web UI (login, customers, connections, invoices, payments) per PRD §11–§12.
 
 ## 9. Pitfalls already hit (avoid repeating)
 - `black` reformats lines; scripted string replacements after formatting may silently not match —

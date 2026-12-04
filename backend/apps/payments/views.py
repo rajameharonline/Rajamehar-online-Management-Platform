@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.core.services import audit
 from apps.customers.models import Customer
 from apps.payments.bkash import handle_callback, start_checkout
 from apps.payments.serializers import (
@@ -48,6 +49,17 @@ class PaymentCreateView(APIView):
             received_by=request.user,
             idempotency_key=f"{request.user.pk}:{key}",
         )
+        audit(
+            request.user,
+            "create",
+            "payment",
+            payment.public_id,
+            {
+                "amount": str(payment.amount),
+                "method": payment.method,
+                "customer": str(customer.public_id),
+            },
+        )
         return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
 
 
@@ -78,6 +90,13 @@ class BkashCreateView(APIView):
         url = txn.raw_response.get("create", {}).get("bkashURL")
         if not url:
             return Response({"detail": "Checkout already closed"}, status=409)
+        audit(
+            request.user,
+            "bkash_initiate",
+            "payment",
+            txn.payment.public_id,
+            {"amount": str(txn.amount), "customer": str(customer.public_id)},
+        )
         return Response({"payment": txn.payment.public_id, "bkash_url": url}, status=201)
 
 
@@ -102,4 +121,12 @@ class BkashCallbackView(APIView):
         query = {"status": result}
         if txn is not None:
             query["payment"] = str(txn.payment.public_id)
+            audit(
+                None,
+                "bkash_callback",
+                "payment",
+                txn.payment.public_id,
+                {"result": result, "txn_status": txn.status},
+                result="ok" if result in ("success", "pending") else "error",
+            )
         return HttpResponseRedirect(f"{settings.BKASH_RESULT_URL}?{urlencode(query)}")

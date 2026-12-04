@@ -12,6 +12,8 @@ from apps.connections.serializers import (
     StatusChangeSerializer,
 )
 from apps.connections.services import change_status
+from apps.core.services import audit
+from common.audit_mixin import AuditedMixin
 from common.permissions import ADMIN, BILLING, NOC, SUPPORT, HasRole
 
 ALLOWED_TRANSITIONS = {
@@ -21,12 +23,13 @@ ALLOWED_TRANSITIONS = {
 }
 
 
-class ConnectionViewSet(viewsets.ModelViewSet):
+class ConnectionViewSet(AuditedMixin, viewsets.ModelViewSet):
     serializer_class = ConnectionSerializer
     permission_classes = [HasRole]
     allowed_roles = [ADMIN, BILLING, SUPPORT, NOC]
     lookup_field = "public_id"
     http_method_names = ["get", "post", "patch", "head", "options"]  # no delete: disconnect instead
+    entity = "connection"
 
     def get_queryset(self):
         qs = Connection.objects.select_related("customer").prefetch_related("macs").order_by("id")
@@ -38,7 +41,9 @@ class ConnectionViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_update(self, serializer):
+        changed = {k: str(v) for k, v in serializer.validated_data.items() if k != "pppoe_password"}
         conn = serializer.save()
+        audit(self.request.user, "update", self.entity, conn.public_id, changed)
         if conn.status in (Connection.Status.ACTIVE, Connection.Status.SUSPENDED):
             enqueue_sync(conn)  # plan/password/NAS change must reach the devices
 
@@ -56,6 +61,13 @@ class ConnectionViewSet(viewsets.ModelViewSet):
         ser = StatusChangeSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         change_status(conn, target, ser.validated_data["reason"], by=request.user)
+        audit(
+            request.user,
+            name,
+            self.entity,
+            conn.public_id,
+            {"reason": ser.validated_data["reason"]},
+        )
         return Response(self.get_serializer(conn).data)
 
     @extend_schema(request=StatusChangeSerializer)
@@ -84,4 +96,5 @@ class ConnectionViewSet(viewsets.ModelViewSet):
                 ser.save(connection=conn)
         except IntegrityError:
             return Response({"detail": "MAC already active on another connection"}, status=409)
+        audit(request.user, "add_mac", self.entity, conn.public_id, {"mac": ser.data["mac"]})
         return Response(ser.data, status=201)

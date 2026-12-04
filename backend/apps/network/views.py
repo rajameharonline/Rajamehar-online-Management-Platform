@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from apps.core.services import audit
 from apps.network.models import CredentialRef, Device
 from apps.network.serializers import CredentialRefSerializer, DeviceSerializer
+from common.audit_mixin import AuditedMixin
 from common.permissions import ADMIN, NOC, SUPPORT, HasRole
 from common.secrets_store import MissingCredential, get_credential
 
@@ -22,22 +23,6 @@ def _is_ip(value: str) -> bool:
         return True
     except ValueError:
         return False
-
-
-class AuditedMixin:
-    entity = ""
-
-    def _id(self, obj):
-        return getattr(obj, "public_id", obj.pk)
-
-    def perform_create(self, serializer):
-        obj = serializer.save()
-        audit(self.request.user, "create", self.entity, self._id(obj), serializer.data)
-
-    def perform_update(self, serializer):
-        obj = serializer.save()
-        changed = {k: str(v) for k, v in serializer.validated_data.items()}
-        audit(self.request.user, "update", self.entity, self._id(obj), changed)
 
 
 class DeviceViewSet(AuditedMixin, viewsets.ModelViewSet):

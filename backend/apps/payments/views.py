@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
@@ -18,6 +19,7 @@ class PaymentCreateView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "payment"
 
+    @extend_schema(request=PaymentCreateSerializer, responses={201: PaymentSerializer})
     def post(self, request):
         key = request.headers.get("Idempotency-Key")
         if not key:

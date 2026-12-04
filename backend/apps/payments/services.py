@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.billing.models import Invoice, LedgerEntry
 from apps.billing.services import post_ledger
+from apps.connections.services import restore_paid
 from apps.payments.models import Allocation, Payment
 
 
@@ -45,4 +46,5 @@ def record_payment(
         inv.save(update_fields=["paid_amount", "status", "updated_at"])
         remaining -= part
     post_ledger(customer, LedgerEntry.Type.PAYMENT, "payments_payment", payment.pk, credit=amount)
+    restore_paid(timezone.localdate(), customer=customer)  # PRD §4.2: auto-restore on payment
     return payment

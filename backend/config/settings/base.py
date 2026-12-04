@@ -141,4 +141,36 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute=30),
     },
 }
+CELERY_BEAT_SCHEDULE.update(
+    {
+        "auto-suspend-overdue": {
+            "task": "apps.connections.tasks.auto_suspend_overdue_task",
+            "schedule": crontab(minute=15),
+        },
+        "auto-restore-paid": {
+            "task": "apps.connections.tasks.auto_restore_paid_task",
+            "schedule": crontab(minute="*/10"),
+        },
+        "resync-failed-connections": {
+            "task": "apps.connections.tasks.resync_failed_connections",
+            "schedule": crontab(minute="*/10"),
+        },
+    }
+)
 CELERY_TIMEZONE = TIME_ZONE
+
+# Network provisioning (PRD §5)
+FIELD_ENCRYPTION_KEY = env("FIELD_ENCRYPTION_KEY")
+NETWORK_PROVISIONERS = [p for p in env("NETWORK_PROVISIONERS", "mikrotik,radius").split(",") if p]
+MIKROTIK_VERIFY_TLS = env("MIKROTIK_VERIFY_TLS", "0") == "1"
+AUTO_SUSPEND_GRACE_DAYS = int(env("AUTO_SUSPEND_GRACE_DAYS", "0"))
+if "radius" in NETWORK_PROVISIONERS:
+    DATABASES["radius"] = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": env("RADIUS_DB_NAME", "radius"),
+        "USER": env("RADIUS_DB_USER", "radius"),
+        "PASSWORD": env("RADIUS_DB_PASSWORD", ""),
+        "HOST": env("RADIUS_DB_HOST", "localhost"),
+        "PORT": env("RADIUS_DB_PORT", "5432"),
+    }
+DATABASE_ROUTERS = ["common.db_router.RadiusRouter"]

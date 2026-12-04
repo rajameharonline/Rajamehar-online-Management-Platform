@@ -5,6 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.connections.models import Connection
+from apps.connections.provisioning import enqueue_sync
 from apps.connections.serializers import (
     ConnectionSerializer,
     MacSerializer,
@@ -35,6 +36,17 @@ class ConnectionViewSet(viewsets.ModelViewSet):
         if p.get("customer"):
             qs = qs.filter(customer__public_id=p["customer"])
         return qs
+
+    def perform_update(self, serializer):
+        conn = serializer.save()
+        if conn.status in (Connection.Status.ACTIVE, Connection.Status.SUSPENDED):
+            enqueue_sync(conn)  # plan/password/NAS change must reach the devices
+
+    @action(detail=True, methods=["post"])
+    def resync(self, request, public_id=None):
+        conn = self.get_object()
+        enqueue_sync(conn)
+        return Response({"detail": "queued"}, status=202)
 
     def _transition(self, request, name):
         conn = self.get_object()

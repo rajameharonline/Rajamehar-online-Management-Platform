@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from common.crypto import decrypt, encrypt
 from common.mac import normalize_mac
 from common.models import AppendOnlyModel, PublicIdModel, TimeStampedModel
 
@@ -21,21 +22,43 @@ class Connection(PublicIdModel, TimeStampedModel):
         SUSPENDED = "suspended"
         DISCONNECTED = "disconnected"
 
+    class SyncStatus(models.TextChoices):
+        PENDING = "pending"
+        SYNCED = "synced"
+        FAILED = "failed"
+
     customer = models.ForeignKey(
         "customers.Customer", on_delete=models.PROTECT, related_name="connections"
     )
     plan = models.ForeignKey("plans.Plan", on_delete=models.PROTECT)
     type = models.CharField(max_length=10, choices=Type.choices, default=Type.PPPOE)
     pppoe_username = models.CharField(max_length=64, unique=True, null=True, blank=True)
-    password_ref = models.CharField(
-        max_length=100, blank=True
-    )  # vault reference, never the password
+    password_ref = models.TextField(blank=True)  # Fernet-encrypted PPPoE password, never plain
     static_ip = models.GenericIPAddressField(null=True, blank=True)
     status = models.CharField(
         max_length=15, choices=Status.choices, default=Status.PENDING, db_index=True
     )
     activated_at = models.DateTimeField(null=True, blank=True)
     billing_day = models.PositiveSmallIntegerField(default=1)
+    nas = models.ForeignKey(
+        "network.Device",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        help_text="MikroTik/NAS that terminates this PPPoE session",
+    )
+    sync_status = models.CharField(
+        max_length=10, choices=SyncStatus.choices, default=SyncStatus.PENDING
+    )
+    sync_error = models.CharField(max_length=300, blank=True)
+    synced_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def pppoe_password(self) -> str:
+        return decrypt(self.password_ref) if self.password_ref else ""
+
+    def set_pppoe_password(self, plain: str) -> None:
+        self.password_ref = encrypt(plain)
 
 
 class ConnectionMac(TimeStampedModel):

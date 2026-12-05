@@ -17,6 +17,8 @@ import LeadFormPage from '../pages/leads/LeadFormPage';
 import LeadsListPage from '../pages/leads/LeadsListPage';
 import LoginPage from '../pages/login/LoginPage';
 import AlertsListPage from '../pages/monitoring/AlertsListPage';
+import IncidentDetailPage from '../pages/monitoring/IncidentDetailPage';
+import IncidentsListPage from '../pages/monitoring/IncidentsListPage';
 import MacMismatchListPage from '../pages/monitoring/MacMismatchListPage';
 import CredentialsListPage from '../pages/network/CredentialsListPage';
 import DeviceDetailPage from '../pages/network/DeviceDetailPage';
@@ -72,6 +74,8 @@ export default function App() {
           <Route path="/network/credentials" element={<CredentialsListPage />} />
           <Route path="/staff" element={<StaffListPage />} />
           <Route path="/monitoring/alerts" element={<AlertsListPage />} />
+          <Route path="/monitoring/incidents" element={<IncidentsListPage />} />
+          <Route path="/monitoring/incidents/:id" element={<IncidentDetailPage />} />
           <Route path="/monitoring/mac-mismatches" element={<MacMismatchListPage />} />
         </Route>
       </Route>

@@ -185,6 +185,9 @@ OLT_SNMP_PORT = int(env("OLT_SNMP_PORT", "161"))
 OLT_SNMP_CLIENT = "integrations.olt.snmp.SnmpClient"
 ONU_LOW_RX_DBM = float(env("ONU_LOW_RX_DBM", "-27"))
 ONU_SIGNAL_LOG_MINUTES = int(env("ONU_SIGNAL_LOG_MINUTES", "60"))
+# PON outage = >= OUTAGE_DROP_RATIO of >= OUTAGE_MIN_ONUS online ONUs go offline in one poll
+OUTAGE_MIN_ONUS = int(env("OUTAGE_MIN_ONUS", "4"))
+OUTAGE_DROP_RATIO = float(env("OUTAGE_DROP_RATIO", "0.8"))
 CELERY_BEAT_SCHEDULE["check-devices"] = {
     "task": "apps.monitoring.tasks.check_devices_task",
     "schedule": timedelta(seconds=DEVICE_HEALTH_INTERVAL_SECONDS),

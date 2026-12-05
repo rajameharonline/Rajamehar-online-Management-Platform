@@ -130,8 +130,10 @@ Phase 2
   SMS/push still missing (no SMS provider chosen)
 - [x] OLT/ONU polling skeleton: SNMP v2c adapter + capability probe, ONU table, PON counts,
   signal log, low-signal alerts, ONU↔connection binding — see §8. **OIDs unverified** (no real OLT)
+- [x] PON mass-outage detection → `monitoring.Incident` + affected connections + auto master
+  ticket + emailed `pon_outage` alert (PRD §5.2 P1) — see §8
 - [ ] Verify V-SOL OIDs on a real V1600D4-L/D8 per firmware; CLI (SSH/Telnet) adapter fallback;
-  SNMP v3; mass-outage detection per PON (P1)
+  SNMP v3; downtime SLA report (P1)
 - [ ] customer app, staff app, SMS (provider not chosen yet).
 - [x] Customer self-pay bKash via per-invoice pay link (`/pay/:token`) — see §8
 Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
@@ -565,6 +567,40 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: run `snmpwalk` on one real V-SOL OLT per firmware and fix `profiles.py`; CLI
   adapter fallback; PON mass-outage incident (P1); SMS adapter (needs a provider).
 
+- PON mass-outage incidents + auto master ticket (PRD §5.2 P1, §10 monitoring_incident /
+  monitoring_incident_connection). Models (migrations `monitoring/0005`, `crm/0002`):
+  `monitoring.Incident` (device, olt_port, started/ended, affected_count, + `baseline_online` not in
+  PRD; one open per port), `monitoring.IncidentConnection` (unique(incident, connection)),
+  `Alert.Kind.PON_OUTAGE`, `crm.Ticket.incident` FK (PRD ticket.incident_id) and
+  **`Ticket.customer` now nullable** — only for system outage master tickets; staff-created
+  tickets still require a customer via `TicketCreateSerializer`. Detection `apps/monitoring/
+  outages.py`, called per port from `olt.apply_readings` (which now tracks per-port was-online/
+  online-now/dropped): open when ≥ `OUTAGE_DROP_RATIO` (0.8) of ≥ `OUTAGE_MIN_ONUS` (4) ONUs that
+  were online go offline in one poll (unknown/missing ONUs don't count; the first poll never
+  triggers); records affected connections (bound ONUs that dropped); `crm.services.
+  create_outage_ticket` (category "আউটেজ" auto-created, priority critical, SLA from policy, ticket_no
+  `TKT-YYYYMM-OUT<incident>`); one critical `pon_outage` alert per device (emailed via
+  `notify_alert`); audit `incident_open`. Ends when online ≥ 50% of baseline: `resolve_outage_ticket`
+  (skips a ticket staff already closed), alert resolved only when no other port of that OLT is still
+  out, audit `incident_end`. A failed OLT poll never opens an incident (ONUs go unknown, device health
+  covers reachability). API `GET /api/v1/monitoring/incidents/[?open=true&device=]` (+ retrieve,
+  nested affected connections, ticket id/no; roles admin/noc/support); ticket API gained `incident`.
+  Read-only `IncidentAdmin`. **Also fixed a pre-existing bug**: `common/admin.py`
+  `ReadOnlyAdminMixin.has_add_permission(request)` lacked the `obj` arg Django passes for inlines,
+  so admin change pages of Invoice, Connection, Ticket (and the new Incident) returned 500 — the
+  earlier admin verification only opened list pages; new regression test `apps/core/tests/
+  test_admin.py` opens change pages (fails without the fix). Frontend: `pages/monitoring/
+  {IncidentsListPage,IncidentDetailPage}` (`/monitoring/incidents`, চলমান/সব tabs; detail lists
+  affected connections), sidebar "আউটেজ" (`zap` icon), master-ticket banner on `TicketDetailPage`
+  linking to the incident, badges ongoing/ended, `Ticket.customer` typed nullable. Tests: 90 passing
+  (3 new in `apps/monitoring/tests/test_outage.py` + the admin test). Ruff/black/migrations/OpenAPI
+  clean. Verified end-to-end with Playwright (outage seeded through the real `apply_readings`:
+  6 online → 5 offline): incidents list (5/6, ticket link) → detail with 3 affected connections →
+  master ticket with banner + system note → alert listed → tickets list renders the customer-less
+  ticket; no console errors.
+- Next suggested: verify V-SOL OIDs on a real OLT (send snmpwalk output); downtime SLA report;
+  SMS adapter (needs provider) to tell affected customers about outages; CLI adapter; SNMP v3.
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -595,7 +631,7 @@ with convert-to-customer action), `/plans` (list, new/create form, detail with p
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
 activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login), `/network/onus` (list,
-detail with connection binding + signal history), PON ports on OLT device detail.
+detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections).
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).
@@ -696,6 +732,8 @@ NOT built yet (do these next, in roughly this order):
 - When screenshot-testing a React page with Playwright, `waitForLoadState('networkidle')`
   can fire before React has repainted with the resolved query state — wait for actual content
   (`page.waitForSelector('text=...')`) before taking the screenshot, not just network idle.
+- Admin mixins used on both `ModelAdmin` and inlines must accept `has_add_permission(request,
+  obj=None)` — inlines pass `obj`; a list-page check won't catch it, open a change page.
 - `components/ui/FormField.tsx`'s `FormField` wraps its children in an outer `<label>`. A
   Playwright selector like `label:has-text("support") input` also matches that outer field
   label (whose text includes every option's label concatenated), and since the legacy

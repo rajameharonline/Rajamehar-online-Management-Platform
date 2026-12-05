@@ -12,7 +12,8 @@ export interface TicketEvent {
 export interface Ticket {
   id: string;
   ticket_no: string;
-  customer: string;
+  /** null only for an auto-created outage master ticket (see `incident`) */
+  customer: string | null;
   connection: string | null;
   category: number;
   priority: TicketPriority;
@@ -21,6 +22,7 @@ export interface Ticket {
   sla_due_at: string | null;
   opened_at: string;
   closed_at: string | null;
+  incident: number | null;
   events: TicketEvent[];
 }
 

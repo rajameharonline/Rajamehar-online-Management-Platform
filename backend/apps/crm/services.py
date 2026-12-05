@@ -6,7 +6,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from apps.crm.models import SlaPolicy, Ticket, TicketEvent
+from apps.crm.models import SlaPolicy, Ticket, TicketCategory, TicketEvent
 
 CLOSED_STATUSES = {Ticket.Status.RESOLVED, Ticket.Status.CLOSED}
 
@@ -83,3 +83,34 @@ def convert_lead(lead, customer, by=None):
     lead.converted_customer = customer
     lead.save(update_fields=["status", "converted_customer", "updated_at"])
     return lead
+
+
+OUTAGE_CATEGORY = "আউটেজ"
+
+
+@transaction.atomic
+def create_outage_ticket(incident, body: str) -> Ticket:
+    """One master ticket per PON outage (PRD §5.2 P1), no customer: affected connections are
+    listed on the incident. Opened by the system (actor null)."""
+    category, _ = TicketCategory.objects.get_or_create(name=OUTAGE_CATEGORY)
+    opened_at = timezone.now()
+    priority = Ticket.Priority.CRITICAL
+    ticket = Ticket.objects.create(
+        ticket_no=f"TKT-{opened_at:%Y%m}-OUT{incident.pk:06d}",
+        incident=incident,
+        category=category,
+        priority=priority,
+        opened_at=opened_at,
+        sla_due_at=_sla_due_at(category.pk, priority, opened_at),
+    )
+    TicketEvent.objects.create(ticket=ticket, event_type=TicketEvent.Type.COMMENT, body=body)
+    return ticket
+
+
+@transaction.atomic
+def resolve_outage_ticket(ticket: Ticket, reason: str) -> Ticket:
+    """Auto-resolve when the outage clears, unless staff already closed it."""
+    ticket = Ticket.objects.select_for_update().get(pk=ticket.pk)
+    if ticket.status in CLOSED_STATUSES:
+        return ticket
+    return change_ticket_status(ticket, Ticket.Status.RESOLVED, reason=reason)

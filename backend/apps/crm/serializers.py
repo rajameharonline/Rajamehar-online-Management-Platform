@@ -37,6 +37,7 @@ class TicketSerializer(serializers.ModelSerializer):
         slug_field="username", queryset=User.objects.all(), required=False, allow_null=True
     )
     events = TicketEventSerializer(many=True, read_only=True)
+    incident = serializers.IntegerField(source="incident_id", read_only=True, allow_null=True)
 
     class Meta:
         model = Ticket
@@ -52,6 +53,7 @@ class TicketSerializer(serializers.ModelSerializer):
             "sla_due_at",
             "opened_at",
             "closed_at",
+            "incident",
             "events",
         ]
         read_only_fields = ["ticket_no", "status", "sla_due_at", "opened_at", "closed_at"]

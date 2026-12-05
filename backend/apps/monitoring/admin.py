@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from apps.monitoring.models import Alert, DeviceHealth, DeviceStatusLog, OnuSignalLog, RadiusSession
+from apps.monitoring.models import (
+    Alert,
+    DeviceHealth,
+    DeviceStatusLog,
+    Incident,
+    IncidentConnection,
+    OnuSignalLog,
+    RadiusSession,
+)
 from common.admin import ReadOnlyAdminMixin
 
 
@@ -34,3 +42,14 @@ class AlertAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
 class OnuSignalLogAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     list_display = ["onu", "sampled_at", "rx_power_dbm", "tx_power_dbm", "status"]
     list_filter = ["status"]
+
+
+class IncidentConnectionInline(ReadOnlyAdminMixin, admin.TabularInline):
+    model = IncidentConnection
+    extra = 0
+
+
+@admin.register(Incident)
+class IncidentAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ["device", "olt_port", "started_at", "ended_at", "affected_count"]
+    inlines = [IncidentConnectionInline]

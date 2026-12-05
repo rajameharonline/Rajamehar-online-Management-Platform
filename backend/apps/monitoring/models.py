@@ -41,6 +41,7 @@ class Alert(models.Model):
     class Kind(models.TextChoices):
         DEVICE_DOWN = "device_down"
         ONU_LOW_SIGNAL = "onu_low_signal"
+        PON_OUTAGE = "pon_outage"
 
     class Severity(models.TextChoices):
         WARNING = "warning"
@@ -95,6 +96,45 @@ class OnuSignalLog(AppendOnlyModel):
 
     class Meta:
         indexes = [models.Index(fields=["onu", "-sampled_at"])]
+
+
+class Incident(models.Model):
+    """PRD §10 monitoring_incident: a PON outage — most ONUs that were online on one port went
+    offline in the same poll. `baseline_online` (not in the PRD table) is how many were online
+    just before, used to decide when it's over. One open incident per port."""
+
+    device = models.ForeignKey("network.Device", on_delete=models.PROTECT, related_name="+")
+    olt_port = models.ForeignKey(
+        "network.OltPort", on_delete=models.PROTECT, related_name="incidents"
+    )
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True, blank=True)
+    affected_count = models.PositiveIntegerField()
+    baseline_online = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["olt_port"],
+                condition=models.Q(ended_at__isnull=True),
+                name="uniq_open_incident_port",
+            )
+        ]
+        indexes = [models.Index(fields=["-started_at"])]
+
+
+class IncidentConnection(models.Model):
+    """PRD §10 monitoring_incident_connection: connections behind the ONUs that dropped."""
+
+    incident = models.ForeignKey(Incident, on_delete=models.PROTECT, related_name="connections")
+    connection = models.ForeignKey(
+        "connections.Connection", on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["incident", "connection"], name="uniq_incident_conn")
+        ]
 
 
 class RadiusSession(TimeStampedModel):

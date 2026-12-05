@@ -1,6 +1,6 @@
 /** Detail-style page without tabs: summary + action bar + timeline. */
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 
 import PageHeader from '../../components/layout/PageHeader';
 import Button from '../../components/ui/Button';
@@ -60,6 +60,14 @@ export default function TicketDetailPage() {
           </div>
         }
       />
+      {ticket.incident !== null && (
+        <div className="mb-4 rounded-lg border border-danger/20 bg-danger/5 p-3 text-sm text-navy">
+          স্বয়ংক্রিয় আউটেজ মাস্টার টিকেট —{' '}
+          <Link to={`/monitoring/incidents/${ticket.incident}`} className="text-primary hover:underline">
+            প্রভাবিত সংযোগের তালিকা দেখুন
+          </Link>
+        </div>
+      )}
       <form onSubmit={submitComment} className="mb-4 flex items-end gap-2">
         <FormField label="নোট যুক্ত করুন">
           <TextInput value={comment} onChange={(e) => setComment(e.target.value)} className="w-80" />

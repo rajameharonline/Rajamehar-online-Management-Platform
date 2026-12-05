@@ -3,8 +3,12 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.core.services import audit
-from apps.monitoring.selectors import alerts_queryset, sessions_queryset
-from apps.monitoring.serializers import AlertSerializer, RadiusSessionSerializer
+from apps.monitoring.selectors import alerts_queryset, incidents_queryset, sessions_queryset
+from apps.monitoring.serializers import (
+    AlertSerializer,
+    IncidentSerializer,
+    RadiusSessionSerializer,
+)
 from apps.monitoring.services import acknowledge_alert
 from common.permissions import ADMIN, NOC, SUPPORT, HasRole
 
@@ -43,3 +47,14 @@ class AlertViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
             return Response({"detail": "ইতিমধ্যে স্বীকৃত"}, status=409)
         audit(request.user, "acknowledge", "alert", alert.pk, {"device": alert.device.public_id})
         return Response(AlertSerializer(alert).data)
+
+
+class IncidentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """PON outages, opened/ended only by the OLT poller. Filters: `?open=true`, `?device=`."""
+
+    serializer_class = IncidentSerializer
+    permission_classes = [HasRole]
+    allowed_roles = [ADMIN, NOC, SUPPORT]
+
+    def get_queryset(self):
+        return incidents_queryset(self.request.query_params)

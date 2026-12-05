@@ -13,6 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.services import audit
+from apps.monitoring import outages
 from apps.monitoring.models import Alert, OnuSignalLog
 from apps.network.models import Device, OltPort, Onu
 from integrations import olt as olt_adapter
@@ -78,7 +79,16 @@ def apply_readings(device: Device, readings, probe=None, now=None) -> dict:
         for o in Onu.objects.select_for_update().filter(serial__in={r.serial for r in readings})
     }
     seen = set()
-    stats = {"ok": True, "onus": 0, "new": 0, "alerts_opened": 0, "alerts_resolved": 0}
+    stats = {
+        "ok": True,
+        "onus": 0,
+        "new": 0,
+        "alerts_opened": 0,
+        "alerts_resolved": 0,
+        "incidents_opened": 0,
+        "incidents_ended": 0,
+    }
+    port_polls = {}
     log_every = timedelta(minutes=settings.ONU_SIGNAL_LOG_MINUTES)
     to_log = []
     for r in readings:
@@ -97,6 +107,11 @@ def apply_readings(device: Device, readings, probe=None, now=None) -> dict:
             onu = Onu(serial=r.serial, registered_at=now)
             stats["new"] += 1
         prev_status = onu.status
+        pp = port_polls.setdefault(port.pk, outages.PortPoll())
+        pp.was_online += prev_status == Onu.Status.ONLINE
+        pp.online_now += r.status == Onu.Status.ONLINE
+        if prev_status == Onu.Status.ONLINE and r.status == Onu.Status.OFFLINE:
+            pp.dropped.append(onu)
         onu.olt_port, onu.onu_index = port, r.onu_index
         onu.status = r.status
         onu.mac = r.mac or onu.mac
@@ -126,6 +141,11 @@ def apply_readings(device: Device, readings, probe=None, now=None) -> dict:
         )
         for o in to_log
     )
+    by_pk = {p.pk: p for p in ports.values()}
+    for port_pk, pp in port_polls.items():
+        change = outages.evaluate(device, by_pk[port_pk], pp, now)
+        if change:
+            stats[f"incidents_{change}"] += 1
     # registered on this OLT before but missing from a successful read: deregistered/unknown
     Onu.objects.filter(olt_port__device=device).exclude(serial__in=seen).exclude(
         status=Onu.Status.UNKNOWN

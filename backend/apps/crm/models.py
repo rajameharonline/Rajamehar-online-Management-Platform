@@ -70,8 +70,21 @@ class Ticket(PublicIdModel, TimeStampedModel):
     Priority = SlaPolicy.Priority
 
     ticket_no = models.CharField(max_length=30, unique=True)
+    # null only for an outage master ticket (one ticket for every affected customer, PRD §5.2);
+    # staff-created tickets always need a customer (enforced by TicketCreateSerializer)
     customer = models.ForeignKey(
-        "customers.Customer", on_delete=models.PROTECT, related_name="tickets"
+        "customers.Customer",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="tickets",
+    )
+    incident = models.ForeignKey(
+        "monitoring.Incident",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="tickets",
     )
     connection = models.ForeignKey(
         "connections.Connection",

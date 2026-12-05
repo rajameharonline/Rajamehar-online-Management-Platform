@@ -125,8 +125,9 @@ Phase 1 – MVP
 - [ ] Verify on real hardware/sandbox: MikroTik staging router, FreeRADIUS, bKash sandbox
 Phase 2
 - [x] MAC-mismatch flagging (RADIUS accounting → `monitoring.RadiusSession`, PRD §5.2) — see §8
-- [x] Device health check + alerts (TCP probe every 30 s, down after 2 failures, ack) — see §8;
-  alert delivery by SMS/push/email still missing (no provider chosen)
+- [x] Device health check + alerts (TCP probe every 30 s, down after 2 failures, ack) — see §8
+- [x] Alert email to admin/noc staff (`notifications.Message` log + `integrations/notify/`) — see §8;
+  SMS/push still missing (no SMS provider chosen)
 - [ ] SNMP/OLT (V-SOL V1600D4-L/D8, ~100 OLTs, mixed firmware, capability probe), ONU alerts,
   customer app, staff app, SMS (provider not chosen yet), customer self-pay bKash.
 Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
@@ -459,6 +460,30 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: alert notifications once a channel is chosen (email via Django is possible now
   with SMTP settings, SMS needs a provider); customer bKash self-pay (needs a customer
   auth/link design); SNMP/OLT adapter skeleton (mock-tested only here).
+
+- Alert email notifications (Phase 2, PRD §5.2 "অ্যালার্ট (SMS/পুশ/ইমেইল)" — email part). New
+  `integrations/notify/` (`DeliveryError`, `get_sender(channel)` from `settings.NOTIFICATION_CHANNELS`
+  = `{"email": "integrations.notify.email.EmailSender"}`; add an `"sms"` adapter there once a
+  provider is chosen, no app change needed). `EmailSender` wraps Django `EmailMessage` (SMTP
+  settings from env, `EMAIL_TIMEOUT=10`; vars added to `.env.example`), raises `DeliveryError`.
+  New model `notifications.Message` (PRD §10 notifications_message + `recipient_user`, `subject`,
+  `body`; migration `notifications/0001`; status queued/sent/failed, attempts, error, sent_at;
+  index(status, created_at)). Templates are **in code** (`apps/notifications/templates.py`,
+  Bengali, no emoji) — deviation from the PRD's DB `notifications_template`, move to DB when staff
+  need to edit them. `notifications.services.notify_alert(alert, "opened"|"resolved")` queues one
+  message per active admin/noc user with a non-empty email and sends via
+  `send_message_task` on commit (retries ×5, backoff 30 s→15 min + jitter); `send_message` is
+  idempotent (skips `sent`), counts attempts, stores the error on failure (failed rows after the last
+  retry = dead letter, visible in the read-only `MessageAdmin`). Hooked into
+  `monitoring.services._record_probe` on alert open/resolve (resolve now saves each open alert
+  instead of a queryset `.update()` so it can notify per alert). No frontend change, no new API.
+  Tests: 76 passing (2 new in `apps/notifications/tests/test_alert_email.py`: recipients
+  filtered by role/email/active, open+resolve emails, failure logged then retry succeeds, no
+  resend). Ruff/black/migrations/OpenAPI clean. Also sent a real email through a local SMTP sink
+  (aiosmtpd) with the SMTP backend: delivered, Bengali subject correctly RFC 2047-encoded.
+- Next suggested: SMS adapter once the user picks a provider (PRD §15: Bangladeshi bulk SMS,
+  masking, Unicode, delivery reports); customer bKash self-pay (needs a customer auth/link
+  design); SNMP/OLT adapter skeleton (mock-tested only here).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.

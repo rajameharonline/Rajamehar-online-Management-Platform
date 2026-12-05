@@ -15,6 +15,7 @@ from apps.connections.models import Connection, ConnectionMac
 from apps.core.services import audit
 from apps.monitoring.models import Alert, DeviceHealth, DeviceStatusLog, RadiusSession
 from apps.network.models import Device
+from apps.notifications.services import notify_alert
 from common.mac import normalize_mac
 from integrations.health import ProbeResult
 from integrations.radius.accounting import AccountingSession
@@ -161,13 +162,20 @@ def _record_probe(device: Device, result: ProbeResult, now) -> str:
         )
         if created:
             audit(None, "alert_open", "device", device.public_id, {"alert": alert.pk})
+            notify_alert(alert, "opened")
             return "opened"
         return ""
     if prev == DeviceHealth.Status.DOWN:
-        n = Alert.objects.filter(
-            device=device, kind=Alert.Kind.DEVICE_DOWN, resolved_at__isnull=True
-        ).update(resolved_at=now)
-        if n:
+        open_alerts = list(
+            Alert.objects.filter(
+                device=device, kind=Alert.Kind.DEVICE_DOWN, resolved_at__isnull=True
+            )
+        )
+        for alert in open_alerts:
+            alert.resolved_at = now
+            alert.save(update_fields=["resolved_at"])
+            notify_alert(alert, "resolved")
+        if open_alerts:
             audit(None, "alert_resolve", "device", device.public_id, {})
             return "resolved"
     return ""

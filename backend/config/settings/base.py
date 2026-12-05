@@ -161,6 +161,16 @@ CELERY_BEAT_SCHEDULE["verify-pending-bkash"] = {
     "task": "apps.payments.tasks.verify_pending_bkash",
     "schedule": crontab(minute="*/5"),
 }
+# Notifications: channel -> adapter. Add "sms" here once a provider adapter exists.
+NOTIFICATION_CHANNELS = {"email": "integrations.notify.email.EmailSender"}
+EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(env("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env("EMAIL_USE_TLS", "1") == "1"
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "noc@localhost")
 DEVICE_HEALTH_INTERVAL_SECONDS = int(env("DEVICE_HEALTH_INTERVAL_SECONDS", "30"))
 DEVICE_DOWN_AFTER_FAILURES = int(env("DEVICE_DOWN_AFTER_FAILURES", "2"))
 DEVICE_HEALTH_PROBE = "integrations.health.tcp_probe"

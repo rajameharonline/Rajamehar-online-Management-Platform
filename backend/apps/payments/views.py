@@ -104,9 +104,9 @@ class PaymentDetailView(APIView):
     @extend_schema(responses={200: PaymentDetailSerializer})
     def get(self, request, public_id):
         payment = get_object_or_404(
-            Payment.objects.select_related("customer", "received_by").prefetch_related(
-                "allocations__invoice"
-            ),
+            Payment.objects.select_related(
+                "customer", "received_by", "gateway_txn"
+            ).prefetch_related("allocations__invoice"),
             public_id=public_id,
         )
         return Response(PaymentDetailSerializer(payment).data)

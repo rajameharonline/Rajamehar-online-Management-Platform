@@ -16,13 +16,25 @@ class InvoiceSerializer(serializers.ModelSerializer):
     customer = serializers.UUIDField(source="customer.public_id", read_only=True)
     connection = serializers.UUIDField(source="connection.public_id", read_only=True)
     lines = InvoiceLineSerializer(many=True, read_only=True)
+    customer_name = serializers.CharField(source="customer.name", read_only=True)
+    customer_code = serializers.CharField(source="customer.customer_code", read_only=True)
+    customer_phone = serializers.CharField(source="customer.phone", read_only=True)
+    customer_address = serializers.CharField(source="customer.address", read_only=True)
+    pppoe_username = serializers.CharField(source="connection.pppoe_username", read_only=True)
+    issued_at = serializers.DateTimeField(source="created_at", read_only=True)
 
     class Meta:
         model = Invoice
         fields = [
             "id",
             "invoice_no",
+            "issued_at",
             "customer",
+            "customer_name",
+            "customer_code",
+            "customer_phone",
+            "customer_address",
+            "pppoe_username",
             "connection",
             "period_month",
             "subtotal",

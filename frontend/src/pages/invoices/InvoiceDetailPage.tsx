@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 
 import PageHeader from '../../components/layout/PageHeader';
 import DataTable from '../../components/table/DataTable';
@@ -18,7 +18,15 @@ export default function InvoiceDetailPage() {
 
   return (
     <div>
-      <PageHeader title={invoice.invoice_no} breadcrumbs={['ইনভয়েস']} />
+      <PageHeader
+        title={invoice.invoice_no}
+        breadcrumbs={['ইনভয়েস']}
+        actions={
+          <Link to={`/invoices/${invoice.id}/print`} className="text-sm font-medium text-primary hover:underline">
+            প্রিন্ট / PDF
+          </Link>
+        }
+      />
       <div className="mb-4 flex flex-wrap gap-6 rounded-lg border border-navy/10 bg-white p-4 text-sm">
         <div>
           <div className="text-xs text-navy/50">মাস</div>

@@ -80,6 +80,17 @@ def test_invoice_detail_exposes_lines(active_conn):
     assert detail["connection"] == str(active_conn.public_id)
     assert len(detail["lines"]) == 1
     assert detail["lines"][0]["amount"]
+    # fields the printable invoice needs
+    assert (detail["customer_name"], detail["customer_code"]) == ("T", "C1")
+    assert detail["customer_phone"] == "017" and detail["pppoe_username"] == "u"
+    assert detail["issued_at"]
+
+
+def test_company_info_for_print(db, settings):
+    settings.COMPANY = {"name": "ISP", "address": "", "phone": "01", "email": "", "bin": "B1"}
+    assert APIClient().get("/api/v1/core/company/").status_code == 401
+    r = client_for(None).get("/api/v1/core/company/")
+    assert r.status_code == 200 and r.json()["bin"] == "B1"
 
 
 def test_payment_detail_shows_allocations(active_conn):
@@ -95,6 +106,7 @@ def test_payment_detail_shows_allocations(active_conn):
     assert data["received_by"] == "u-billing"
     assert len(data["allocations"]) == 1
     assert data["allocations"][0]["amount"] == "500.00"
+    assert data["customer_code"] == "C1" and data["trx_id"] is None  # cash: no gateway txn
 
 
 def test_payment_api_idempotency(active_conn):

@@ -29,6 +29,8 @@ import DeviceFormPage from '../pages/network/DeviceFormPage';
 import DevicesListPage from '../pages/network/DevicesListPage';
 import OnuDetailPage from '../pages/network/onus/OnuDetailPage';
 import OnusListPage from '../pages/network/onus/OnusListPage';
+import InvoicePrintPage from '../pages/print/InvoicePrintPage';
+import ReceiptPrintPage from '../pages/print/ReceiptPrintPage';
 import PaymentResultPage from '../pages/pay/PaymentResultPage';
 import PublicPayPage from '../pages/pay/PublicPayPage';
 import PaymentDetailPage from '../pages/payments/PaymentDetailPage';
@@ -52,6 +54,8 @@ export default function App() {
       <Route path="/pay/:token" element={<PublicPayPage />} />
       <Route path="/payment/result" element={<PaymentResultPage />} />
       <Route element={<RequireAuth />}>
+        <Route path="/invoices/:id/print" element={<InvoicePrintPage />} />
+        <Route path="/payments/:id/receipt" element={<ReceiptPrintPage />} />
         <Route element={<AppLayout />}>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/customers" element={<CustomersListPage />} />

@@ -16,7 +16,17 @@ export default function PaymentDetailPage() {
 
   return (
     <div>
-      <PageHeader title={`পেমেন্ট #${payment.id.slice(0, 8)}`} breadcrumbs={['পেমেন্ট']} />
+      <PageHeader
+        title={`পেমেন্ট #${payment.id.slice(0, 8)}`}
+        breadcrumbs={['পেমেন্ট']}
+        actions={
+          payment.status === 'success' && (
+            <Link to={`/payments/${payment.id}/receipt`} className="text-sm font-medium text-primary hover:underline">
+              রসিদ প্রিন্ট / PDF
+            </Link>
+          )
+        }
+      />
       <div className="mb-4 flex flex-wrap gap-6 rounded-lg border border-navy/10 bg-white p-4 text-sm">
         <div>
           <div className="text-xs text-navy/50">সময়</div>

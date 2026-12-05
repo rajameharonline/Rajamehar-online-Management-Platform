@@ -145,7 +145,8 @@ Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting
 - [x] Accounting: expenses (void, never edit), daily cash closing, mini P&L + cash flow, dues aging
 - [x] Client timeline + call log + follow-up reminders (PRD §4.3 P1)
 - [x] Monthly usage + daily traffic graph + top users from RADIUS accounting (PRD §5.2 P0)
-- [ ] Other P0 gaps found in PRD §4: invoice/receipt PDF, customer CSV import/export, plan change
+- [x] Invoice + money-receipt PDF (print pages, browser Save-as-PDF) — see §8
+- [ ] Other P0 gaps found in PRD §4: customer CSV import/export, plan change
   with pro-rata, customer documents/geo-location, Terminated status, ticket attachments
 - [ ] Resellers + commission (**PRD §15 open question — ask the user how commission works**)
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
@@ -810,6 +811,27 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested (P0 gaps, in order): invoice/receipt PDF (PRD §4.2), customer CSV import/export
   (§4.1), plan upgrade/downgrade with pro-rata (§4.1), Terminated status, ticket attachments.
 
+- Invoice + money receipt PDF (PRD §4.2 P0 "রিসিপ্ট/ইনভয়েস PDF"). **Deviation: no server-side PDF
+  library** — WeasyPrint/ReportLab need extra system packages (Pango/HarfBuzz) for correct
+  Bengali conjunct shaping, so the PDFs are print-optimised pages saved through the browser's
+  print dialog ("Save as PDF"); confirmed with Chromium `page.pdf()` that the text extracts
+  correctly. Backend: `settings.COMPANY` (env `COMPANY_NAME/ADDRESS/PHONE/EMAIL/BIN`, `.env.example`)
+  served by `GET /api/v1/core/company/` (any authenticated user; new `apps/core/urls.py` mounted at
+  `core/`). `InvoiceSerializer` gained `issued_at`, `customer_name/code/phone/address`,
+  `pppoe_username`; `PaymentDetailSerializer` gained `customer_name/code/phone`, `trx_id` (from
+  `gateway_txn`, null for cash; `select_related` added). Frontend `pages/print/{PrintShell (A4
+  sheet, company header, toolbar hidden with `print:hidden`), InvoicePrintPage, ReceiptPrintPage,
+  useCompany}`. Routes `/invoices/:id/print` and `/payments/:id/receipt` sit inside `RequireAuth`
+  but outside `AppLayout`. The receipt is refused unless the payment is `success`. Links are on the
+  invoice and payment detail pages. `@page { size: A4; margin: 12mm }` is in index.css. Line
+  items use a div grid, not `DataTable`: an A4 print width is below `md`, so DataTable would print
+  as mobile cards. Tests: 111 passing (existing invoice/payment detail tests extended + new
+  `test_company_info_for_print`). Ruff, black, migrations and OpenAPI checks are clean. Verified
+  with Playwright: invoice print page with company, customer, lines and dues; print-media render
+  and A4 PDF; receipt with allocation; no console errors.
+- Next suggested: customer CSV import/export (PRD §4.1), plan change with pro-rata, Terminated
+  status, ticket attachments; resellers still need the user's commission rules.
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -840,7 +862,7 @@ with convert-to-customer action), `/plans` (list, new/create form, detail with p
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
 activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login), `/network/onus` (list,
-detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail), `/accounting/expenses`, `/accounting/cash`, `/reports/finance`, `/reports/usage` (top users) + usage graph on connection detail.
+detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail), `/accounting/expenses`, `/accounting/cash`, `/reports/finance`, `/reports/usage` (top users) + usage graph on connection detail, `/invoices/:id/print` + `/payments/:id/receipt` (printable, no AppLayout).
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).

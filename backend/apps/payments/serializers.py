@@ -31,9 +31,25 @@ class AllocationSerializer(serializers.ModelSerializer):
 class PaymentDetailSerializer(PaymentSerializer):
     received_by = serializers.CharField(source="received_by.username", read_only=True)
     allocations = AllocationSerializer(many=True, read_only=True)
+    customer_name = serializers.CharField(source="customer.name", read_only=True)
+    customer_code = serializers.CharField(source="customer.customer_code", read_only=True)
+    customer_phone = serializers.CharField(source="customer.phone", read_only=True)
+    trx_id = serializers.SerializerMethodField()
 
     class Meta(PaymentSerializer.Meta):
-        fields = PaymentSerializer.Meta.fields + ["note", "received_by", "allocations"]
+        fields = PaymentSerializer.Meta.fields + [
+            "note",
+            "received_by",
+            "allocations",
+            "customer_name",
+            "customer_code",
+            "customer_phone",
+            "trx_id",
+        ]
+
+    def get_trx_id(self, obj) -> str | None:
+        txn = getattr(obj, "gateway_txn", None)  # reverse one-to-one: missing -> None
+        return (txn.trx_id or None) if txn else None
 
 
 class BkashCreateSerializer(serializers.Serializer):

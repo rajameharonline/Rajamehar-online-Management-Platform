@@ -5,3 +5,9 @@
 html {
   font-family: 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
 }
+
+/* Printable invoice/receipt pages (browser "Save as PDF"): A4, no browser chrome margins. */
+@page {
+  size: A4;
+  margin: 12mm;
+}

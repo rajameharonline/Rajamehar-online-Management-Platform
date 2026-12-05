@@ -238,3 +238,12 @@ BKASH_CALLBACK_URL = env(
 PUBLIC_APP_URL = env("PUBLIC_APP_URL", "http://localhost:5173")
 PAY_LINK_TTL_DAYS = int(env("PAY_LINK_TTL_DAYS", "7"))
 BKASH_RESULT_URL = env("BKASH_RESULT_URL", "http://localhost:5173/payment/result")
+
+# Issuer details printed on invoices/receipts (PRD §4.2 "রিসিপ্ট/ইনভয়েস PDF")
+COMPANY = {
+    "name": env("COMPANY_NAME", "রাজমেহার অনলাইন"),
+    "address": env("COMPANY_ADDRESS", ""),
+    "phone": env("COMPANY_PHONE", ""),
+    "email": env("COMPANY_EMAIL", ""),
+    "bin": env("COMPANY_BIN", ""),  # VAT registration (BIN)
+}

@@ -104,6 +104,12 @@ export interface Invoice {
   due_date: string;
   status: InvoiceStatus;
   lines?: InvoiceLine[];
+  issued_at?: string;
+  customer_name?: string;
+  customer_code?: string;
+  customer_phone?: string;
+  customer_address?: string;
+  pppoe_username?: string;
 }
 
 export interface Allocation {
@@ -122,6 +128,10 @@ export interface Payment {
   note?: string;
   received_by?: string | null;
   allocations?: Allocation[];
+  customer_name?: string;
+  customer_code?: string;
+  customer_phone?: string;
+  trx_id?: string | null;
 }
 
 export * from './crm';

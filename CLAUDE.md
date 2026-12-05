@@ -265,6 +265,26 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   centered modal, dashboard stat grid — screenshots confirm each, no console errors.
 - Next suggested: Bengali i18n centralization; the mobile items noted above as NOT done; Storybook
   (P2, lowest priority).
+- More PRD §12.7 responsive items: `Tabs` now `overflow-x-auto` with `shrink-0` buttons (scrolls
+  instead of wrapping on narrow screens). New `components/ui/FormGrid.tsx` (1 col mobile, 2 cols
+  `sm`+, wrap a field in `sm:col-span-2` to span both) and `components/ui/FormActions.tsx` (sticky
+  bottom bar below `sm`, plain row at `sm`+ — relies on the parent form keeping its `p-5` so the
+  negative-margin bleed lines up). Applied both, as a reference implementation, to `CustomerForm`
+  and `ConnectionForm` (removed their old `space-y-4`/manual save-row markup) — every other
+  multi-field form on the site (plans, tickets, leads, devices, staff, add-price/add-credential
+  dialogs) still uses the old one-column `space-y-3`/`space-y-4` layout and is NOT yet converted to
+  `FormGrid`/`FormActions`. Explicitly skipped this round: `md`-width icon-rail sidebar (PRD's icon
+  rail needs a per-nav-item icon set that doesn't exist yet — `Icon.tsx` only has ~8 generic
+  glyphs — so Sidebar still goes straight from drawer to full-width static, no rail step) and
+  `FilterBar` as a bottom-sheet-with-button (current `flex-wrap` layout already reflows acceptably
+  on narrow screens, left as is rather than building a sheet for little gain). No backend change.
+  Frontend lint+build clean; backend 63 tests unchanged. Verified with Playwright at 360px vs.
+  1440px on `CustomerForm`: one column vs. two-column grid with the address field spanning full
+  width, no console errors.
+- Next suggested: Bengali i18n centralization; converting the remaining forms to
+  `FormGrid`/`FormActions` (optional polish, not required — current one-column layout already
+  works on every screen size); Storybook (P2, lowest priority); icon-rail sidebar (needs a nav
+  icon set designed first).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
@@ -332,15 +352,19 @@ used in `Sidebar` and `LoginPage` — see §8 for details.
 
 Mobile (PRD §12.7): `Sidebar` is a drawer below `lg`, `DataTable` is cards below `md` (full table +
 priority-hidden columns at `md`/`lg`), `Dialog` is a bottom sheet below `sm`, `StatCard` grid is
-1/2/4 cols — see §8 for the full breakdown and what's still not done (two-column forms, filter
-sheet, sticky form actions, tabs scroll, icon-rail sidebar at `md`).
+1/2/4 cols, `Tabs` scrolls horizontally instead of wrapping, `FormGrid`/`FormActions` give a form
+two columns at `sm`+ with a sticky mobile save bar (applied so far only to `CustomerForm` and
+`ConnectionForm` as a reference) — see §8 for the full breakdown and what's still not done.
 
 NOT built yet (do these next, in roughly this order):
 - Bengali i18n file (text is inline Bengali in components right now, not centralized —
   PRD §11.1 says texts belong in an i18n file; revisit if English is ever needed)
-- Remaining PRD §12.7 responsive items: `FormField` two-column groups at `sm`+, `FilterBar` as a
-  bottom-sheet filter button, sticky save/cancel bar on mobile forms, `Tabs` horizontal scroll,
-  `md`-width icon-rail sidebar, per-page `Column` priority tuning beyond `InvoicesListPage`
+- Convert the remaining forms (plans, tickets, leads, devices, staff, add-price/add-credential
+  dialogs) from plain `space-y-*` to `FormGrid`/`FormActions` — optional polish, every form already
+  works at every screen width, this only adds the two-column desktop layout and sticky mobile bar
+- `md`-width icon-rail sidebar (needs a per-nav-item icon set designed first — PRD §12.7),
+  `FilterBar` as a bottom-sheet-with-button (current flex-wrap layout already reflows acceptably,
+  low priority), per-page `Column` priority tuning beyond `InvoicesListPage`
 - Storybook (PRD §11.6, marked P2 — lowest priority)
 
 ## 9. Pitfalls already hit (avoid repeating)

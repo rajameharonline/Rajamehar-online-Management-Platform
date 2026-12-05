@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import Button from '../../components/ui/Button';
+import FormActions from '../../components/ui/FormActions';
 import { FormField, TextInput } from '../../components/ui/FormField';
+import FormGrid from '../../components/ui/FormGrid';
 import { ApiError } from '../../api/client';
 import { useCreateCustomer } from './useCreateCustomer';
 
@@ -29,30 +31,34 @@ export default function CustomerForm() {
   };
 
   return (
-    <form onSubmit={onSubmit} className="max-w-lg space-y-4 rounded-lg border border-navy/10 bg-white p-5">
-      <FormField label="গ্রাহক কোড" required error={errors.customer_code}>
-        <TextInput value={form.customer_code} onChange={set('customer_code')} required />
-      </FormField>
-      <FormField label="নাম" required error={errors.name}>
-        <TextInput value={form.name} onChange={set('name')} required />
-      </FormField>
-      <FormField label="ফোন" required error={errors.phone}>
-        <TextInput value={form.phone} onChange={set('phone')} required />
-      </FormField>
-      <FormField label="ইমেইল" error={errors.email}>
-        <TextInput type="email" value={form.email} onChange={set('email')} />
-      </FormField>
-      <FormField label="ঠিকানা" error={errors.address}>
-        <TextInput value={form.address} onChange={set('address')} />
-      </FormField>
-      <div className="flex justify-end gap-2 border-t border-navy/10 pt-4">
+    <form onSubmit={onSubmit} className="max-w-lg rounded-lg border border-navy/10 bg-white p-5">
+      <FormGrid>
+        <FormField label="গ্রাহক কোড" required error={errors.customer_code}>
+          <TextInput value={form.customer_code} onChange={set('customer_code')} required />
+        </FormField>
+        <FormField label="নাম" required error={errors.name}>
+          <TextInput value={form.name} onChange={set('name')} required />
+        </FormField>
+        <FormField label="ফোন" required error={errors.phone}>
+          <TextInput value={form.phone} onChange={set('phone')} required />
+        </FormField>
+        <FormField label="ইমেইল" error={errors.email}>
+          <TextInput type="email" value={form.email} onChange={set('email')} />
+        </FormField>
+        <div className="sm:col-span-2">
+          <FormField label="ঠিকানা" error={errors.address}>
+            <TextInput value={form.address} onChange={set('address')} />
+          </FormField>
+        </div>
+      </FormGrid>
+      <FormActions>
         <Button variant="ghost" type="button" onClick={() => navigate('/customers')}>
           বাতিল
         </Button>
         <Button type="submit" isLoading={create.isPending}>
           সেভ করুন
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

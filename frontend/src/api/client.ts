@@ -53,7 +53,8 @@ interface RequestOptions {
 }
 
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const isForm = opts.body instanceof FormData;
+  const headers: Record<string, string> = isForm ? {} : { 'Content-Type': 'application/json' };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
 
@@ -61,7 +62,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     fetch(`${BASE_URL}${path}`, {
       method: opts.method ?? 'GET',
       headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: isForm ? (opts.body as FormData) : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
 
   let res = await run();
@@ -76,4 +77,19 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   const data = text ? JSON.parse(text) : undefined;
   if (!res.ok) throw new ApiError(res.status, data);
   return data as T;
+}
+
+/** GET a file (CSV etc.) with the staff JWT and hand it to the browser as a download. */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const run = () =>
+    fetch(`${BASE_URL}${path}`, { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
+  let res = await run();
+  if (res.status === 401 && (await refresh())) res = await run();
+  if (!res.ok) throw new ApiError(res.status, undefined);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }

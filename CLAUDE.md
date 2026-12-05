@@ -146,7 +146,8 @@ Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting
 - [x] Client timeline + call log + follow-up reminders (PRD §4.3 P1)
 - [x] Monthly usage + daily traffic graph + top users from RADIUS accounting (PRD §5.2 P0)
 - [x] Invoice + money-receipt PDF (print pages, browser Save-as-PDF) — see §8
-- [ ] Other P0 gaps found in PRD §4: customer CSV import/export, plan change
+- [x] Customer CSV import/export (PRD §4.1) — see §8
+- [ ] Other P0 gaps found in PRD §4: plan change
   with pro-rata, customer documents/geo-location, Terminated status, ticket attachments
 - [ ] Resellers + commission (**PRD §15 open question — ask the user how commission works**)
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
@@ -832,6 +833,36 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: customer CSV import/export (PRD §4.1), plan change with pro-rata, Terminated
   status, ticket attachments; resellers still need the user's commission rules.
 
+- Customer CSV import/export (PRD §4.1 P0 "বাল্ক ইমপোর্ট/এক্সপোর্ট (CSV/Excel)"). CSV only: Excel
+  opens and saves it ("CSV UTF-8"), and .xlsx parsing would add a dependency for little gain.
+  `apps/customers/csv_io.py`:
+  - `export_csv(qs)` writes a UTF-8 BOM, the customer fields, zone name, status, PPPoE usernames
+    and plan names. **NID is never exported.** Soft-deleted customers are excluded. Cells starting
+    with `= + - @` tab or CR get an `'` prefix to block CSV/formula injection.
+  - `import_csv(raw, commit)` is **create-only and all-or-nothing**. Every row is validated through
+    `CustomerSerializer`, with an in-file duplicate code check and zone lookup by name
+    (case-insensitive, must already exist). It only writes, in one transaction, when `commit` is
+    true and there are no errors. The `'` guard is stripped again on import, so files round-trip.
+    Limits: 2 MB, 5000 rows, UTF-8 (BOM ok). Required columns: `customer_code, name, phone`.
+    Blank lines are skipped. Row numbers in errors count the header as line 1. At most 200
+    errors are returned.
+  - API: `GET /api/v1/customers/export/?search=&status=` (admin/billing; audited `export` with the
+    count and filters) and `POST /api/v1/customers/import/` (multipart `file`, `commit`; admin
+    only; audited `import` when rows were created; file-level problems → 400 `detail` code).
+    `CustomerViewSet.allowed_roles` is now a per-action property.
+  - Frontend: `api/client.ts` `api()` accepts a `FormData` body, plus a new `downloadFile(path,
+    name)` that sends the JWT. `pages/customers/ImportCustomersDialog` is two steps: "যাচাই করুন"
+    is a dry run listing row errors, and "ইমপোর্ট করুন" is enabled only after a clean check.
+    "CSV এক্সপোর্ট" and "CSV ইমপোর্ট" buttons are on the customers list (export uses the current
+    search).
+  - Tests: 113 passing (2 new in `apps/customers/tests/test_csv.py`). Ruff, black, migrations and
+    OpenAPI checks are clean.
+  - Verified with Playwright: a bad file shows 2 row errors with import disabled; a good file
+    imports 2 rows and the list refreshes; the export download contains Bengali names and zone;
+    no console errors.
+- Next suggested: plan change with pro-rata (PRD §4.1), Terminated status, ticket attachments,
+  customer documents/geo-location.
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -853,7 +884,7 @@ Design system (PRD §12, tokens in `tailwind.config.js` matching §12.5.1 exactl
 - Every page folder: `XxxPage.tsx` only composes; `columns.tsx` / `useXxx.ts` hold the rest
   (PRD §11.1 layering applies to frontend too).
 
-Built: `/login`, `/` (dashboard, 4 StatCards), `/customers` (list+search, new, detail with
+Built: `/login`, `/` (dashboard, 4 StatCards), `/customers` (list+search, CSV import/export, new, detail with
 তথ্য/টাইমলাইন/বিল/সংযোগ/টিকেট tabs), `/connections` (list, new/create form, detail with
 activate/suspend/disconnect via ConfirmDialog+reason, MAC list), `/invoices` (list, detail with
 line items), `/payments` (list, detail with allocated invoices), `/tickets` (list, new/create form, detail

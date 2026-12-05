@@ -120,7 +120,7 @@ Phase 1 – MVP
   (list/detail+create form, price history), network devices+credentials (admin), staff/role
   management (admin) — see §10
 - [x] Django admin registrations for all models
-- [ ] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
+- [x] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
 - [ ] docker-compose: FreeRADIUS DB + schema; `suspended` group (Auth-Type Reject) + plan groups
 - [ ] Verify on real hardware/sandbox: MikroTik staging router, FreeRADIUS, bKash sandbox
 Phase 2: SNMP/OLT (V-SOL V1600D4-L/D8, ~100 OLTs, mixed firmware, capability probe), alerts,
@@ -326,6 +326,22 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: remaining §7 roadmap items — DB-level append-only protection (trigger/
   permissions) for the ledger, docker-compose FreeRADIUS DB+schema, verify on real hardware/
   sandboxes; or the frontend items above (Bengali i18n, icon-rail sidebar, Storybook).
+- DB-level append-only protection for the ledger (§7 item ticked). New migration
+  `billing/migrations/0003_ledger_db_trigger.py`: `RunPython(forwards, backwards)`, both guarded
+  with `if schema_editor.connection.vendor != "postgresql": return` so it's a safe no-op on SQLite
+  (confirmed table name via `manage.py sqlmigrate billing 0001` — Django's default naming gives
+  `billing_ledgerentry`, no explicit `db_table` override anywhere). On Postgres it creates a
+  `plpgsql` function `billing_ledgerentry_block_write()` that raises, with `BEFORE UPDATE`/
+  `BEFORE DELETE` triggers on `billing_ledgerentry` calling it — enforcing at the DB level what
+  `AppendOnlyModel` already enforces in Python. Not verified against a live Postgres instance in
+  this sandboxed environment (no Postgres available here); syntax follows standard Postgres
+  trigger-function conventions. Migration applies cleanly on SQLite (confirmed: `migrate billing`
+  succeeds, trigger SQL skipped). Tests: 65 passing (unchanged). Ruff/black/makemigrations --check/
+  spectacular all clean (0 OpenAPI errors — no API-visible change).
+- Next suggested: docker-compose FreeRADIUS DB + schema (suspended group + plan groups); verify on
+  real hardware/sandboxes (MikroTik, FreeRADIUS, bKash — needs real external services, may not be
+  fully achievable in this sandboxed environment); or the frontend items (Bengali i18n, icon-rail
+  sidebar, Storybook — all lower priority).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.

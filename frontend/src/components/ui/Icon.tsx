@@ -9,9 +9,22 @@ const PATHS: Record<string, string> = {
   bell: 'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9',
   menu: 'M4 6h16M4 12h16M4 18h16',
   filter: 'M4 5h16l-6 8v5l-4 2v-7L4 5Z',
+  home: 'M3 11l9-8 9 8M5 9v11h14V9',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 1 1 14 0',
+  link: 'M9 15l6-6M8 10l-2.5 2.5a3.5 3.5 0 1 0 5 5L13 15M11 9l2.5-2.5a3.5 3.5 0 1 1 5 5L16 14',
+  fileText: 'M7 3h8l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm8 0v4h4M9 13h6M9 17h6',
+  card: 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 4h18',
+  tag: 'M20 10 13 3H4v9l9 9 7-7a2 2 0 0 0 0-4ZM7 7h.01',
+  userPlus: 'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-6 9a6 6 0 0 1 12 0M18 8v6M15 11h6',
+  package: 'M21 8 12 3 3 8l9 5 9-5ZM3 8v9l9 5 9-5V8M12 13v9',
+  server: 'M4 4h16v6H4V4Zm0 10h16v6H4v-6Zm3 3h.01M7 7h.01',
+  key: 'M15 7a3 3 0 1 1-3 3M3 21l6.5-6.5M9 15l-2-2',
+  shield: 'M12 2 4 5v6c0 5 3.5 8.5 8 9 4.5-.5 8-4 8-9V5l-8-3Z',
 };
 
-export default function Icon({ name, size = 18, label }: { name: keyof typeof PATHS; size?: number; label?: string }) {
+export type IconName = keyof typeof PATHS;
+
+export default function Icon({ name, size = 18, label }: { name: IconName; size?: number; label?: string }) {
   return (
     <svg
       width={size}

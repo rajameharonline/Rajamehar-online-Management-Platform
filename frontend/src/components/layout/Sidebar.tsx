@@ -1,23 +1,24 @@
-/** Always navy (PRD §12.5.1); content area stays light. Drawer below lg, static at lg+ (§12.7). */
+/** Always navy (PRD §12.5.1); content area stays light.
+ * Drawer below md, icon rail (64px) at md (tablet, PRD §12.7), full width with labels at lg+. */
 import { NavLink } from 'react-router-dom';
 
 import { useAuth } from '../../hooks/useAuth';
-import Icon from '../ui/Icon';
+import Icon, { type IconName } from '../ui/Icon';
 import Logo from '../ui/Logo';
 import type { Role } from '../../types';
 
-const LINKS: { to: string; label: string; roles?: Role[] }[] = [
-  { to: '/', label: 'ড্যাশবোর্ড' },
-  { to: '/customers', label: 'গ্রাহক' },
-  { to: '/connections', label: 'সংযোগ' },
-  { to: '/invoices', label: 'ইনভয়েস', roles: ['admin', 'billing', 'support'] },
-  { to: '/payments', label: 'পেমেন্ট', roles: ['admin', 'billing'] },
-  { to: '/tickets', label: 'টিকেট' },
-  { to: '/leads', label: 'লিড', roles: ['admin', 'billing', 'support', 'noc'] },
-  { to: '/plans', label: 'প্ল্যান', roles: ['admin', 'billing', 'support'] },
-  { to: '/network/devices', label: 'ডিভাইস', roles: ['admin', 'noc', 'support'] },
-  { to: '/network/credentials', label: 'ক্রেডেনশিয়াল', roles: ['admin'] },
-  { to: '/staff', label: 'স্টাফ', roles: ['admin'] },
+const LINKS: { to: string; label: string; icon: IconName; roles?: Role[] }[] = [
+  { to: '/', label: 'ড্যাশবোর্ড', icon: 'home' },
+  { to: '/customers', label: 'গ্রাহক', icon: 'user' },
+  { to: '/connections', label: 'সংযোগ', icon: 'link' },
+  { to: '/invoices', label: 'ইনভয়েস', icon: 'fileText', roles: ['admin', 'billing', 'support'] },
+  { to: '/payments', label: 'পেমেন্ট', icon: 'card', roles: ['admin', 'billing'] },
+  { to: '/tickets', label: 'টিকেট', icon: 'tag' },
+  { to: '/leads', label: 'লিড', icon: 'userPlus', roles: ['admin', 'billing', 'support', 'noc'] },
+  { to: '/plans', label: 'প্ল্যান', icon: 'package', roles: ['admin', 'billing', 'support'] },
+  { to: '/network/devices', label: 'ডিভাইস', icon: 'server', roles: ['admin', 'noc', 'support'] },
+  { to: '/network/credentials', label: 'ক্রেডেনশিয়াল', icon: 'key', roles: ['admin'] },
+  { to: '/staff', label: 'স্টাফ', icon: 'shield', roles: ['admin'] },
 ];
 
 interface Props {
@@ -29,15 +30,15 @@ export default function Sidebar({ open, onClose }: Props) {
   const { me } = useAuth();
   return (
     <>
-      {open && <div className="fixed inset-0 z-30 bg-navy/40 lg:hidden" onClick={onClose} />}
+      {open && <div className="fixed inset-0 z-30 bg-navy/40 md:hidden" onClick={onClose} />}
       <nav
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-navy px-3 py-4 text-white/80 transition-transform duration-200 lg:static lg:z-auto lg:w-56 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-navy px-3 py-4 text-white/80 transition-transform duration-200 md:static md:z-auto md:w-16 md:translate-x-0 md:px-2 lg:w-56 lg:px-3 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="mb-6 flex items-center justify-between px-2">
-          <Logo size="sm" wordmarkClassName="text-white" />
-          <button aria-label="মেনু বন্ধ করুন" className="text-white/60 hover:text-white lg:hidden" onClick={onClose}>
+        <div className="mb-6 flex items-center justify-between px-2 md:justify-center lg:justify-between">
+          <Logo size="sm" wordmarkClassName="text-white md:hidden lg:inline" />
+          <button aria-label="মেনু বন্ধ করুন" className="text-white/60 hover:text-white md:hidden" onClick={onClose}>
             <Icon name="x" size={18} />
           </button>
         </div>
@@ -48,17 +49,21 @@ export default function Sidebar({ open, onClose }: Props) {
                 <NavLink
                   to={l.to}
                   onClick={onClose}
+                  title={l.label}
                   className={({ isActive }) =>
-                    `block rounded-md px-3 py-2 text-sm ${isActive ? 'bg-white/10 text-white border-l-2 border-accent' : 'hover:bg-white/5'}`
+                    `flex items-center gap-3 rounded-md px-3 py-2 text-sm md:justify-center md:px-2 lg:justify-start lg:px-3 ${
+                      isActive ? 'bg-white/10 text-white border-l-2 border-accent' : 'hover:bg-white/5'
+                    }`
                   }
                 >
-                  {l.label}
+                  <Icon name={l.icon} size={18} />
+                  <span className="md:hidden lg:inline">{l.label}</span>
                 </NavLink>
               </li>
             ),
           )}
         </ul>
-        <div className="mt-auto px-2 pt-4 text-xs text-white/40">{me?.username}</div>
+        <div className="mt-auto px-2 pt-4 text-xs text-white/40 md:hidden lg:block">{me?.username}</div>
       </nav>
     </>
   );

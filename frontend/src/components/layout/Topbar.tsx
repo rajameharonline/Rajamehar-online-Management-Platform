@@ -6,7 +6,7 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   const { logout } = useAuth();
   return (
     <header className="flex h-14 items-center justify-between gap-3 border-b border-navy/10 bg-white px-3 sm:px-5">
-      <button aria-label="মেনু" className="text-navy/70 hover:text-navy lg:hidden" onClick={onMenuClick}>
+      <button aria-label="মেনু" className="text-navy/70 hover:text-navy md:hidden" onClick={onMenuClick}>
         <Icon name="menu" />
       </button>
       <div className="ml-auto flex items-center gap-3">

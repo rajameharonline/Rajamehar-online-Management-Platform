@@ -370,6 +370,15 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   sandbox — needs real external services, likely not fully achievable in this sandboxed
   environment); or the frontend items (Bengali i18n centralization, icon-rail sidebar, Storybook —
   all lower priority, Storybook explicitly P2).
+- Built the `md`-width icon-rail sidebar (§10 NOT-built item done — see §10 for the full
+  breakdown: `Sidebar`/`Topbar` changes, new `Icon.tsx` glyphs, Playwright verification at 3
+  widths). No backend change. Tests: 65 passing (unchanged).
+- Next suggested: Bengali i18n centralization (frontend, lowest-effort remaining item — PRD §11.1
+  says texts belong in an i18n file, currently inline Bengali in every component; revisit only if
+  English is ever needed, otherwise optional polish); `FilterBar` bottom-sheet (low priority,
+  current layout already works); Storybook (P2, lowest priority). Backend Phase 1 is otherwise
+  complete except "verify on real hardware/sandbox" (needs real MikroTik/FreeRADIUS/bKash
+  services this sandboxed environment doesn't have).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
@@ -445,11 +454,24 @@ All standalone page-level forms (customers, connections, plans, devices, leads, 
 `FormGrid`/`FormActions`. Only the small create `Dialog` forms (plan add-price, credential create,
 staff create/edit) are still one column — left that way on purpose, dialogs are `max-w-md`.
 
+`md`-width icon-rail sidebar (PRD §12.7 "ট্যাবলেট: সাইডবার আইকন রেইল (৬৪px)"): `Sidebar` is now a
+3-state layout — drawer below `md`, a 64px icon-only rail at `md` (tablet), full-width with labels
+at `lg`+ — via overlapping Tailwind breakpoint classes (`md:w-16 lg:w-56`, labels/wordmark/username
+`md:hidden lg:inline`/`lg:block`). `Topbar`'s hamburger now only shows below `md` (sidebar is
+always visible from `md` on, no drawer needed). New `Icon.tsx` glyphs, one per nav item (home,
+user, link, fileText, card, tag, userPlus, package, server, key, shield) — kept the existing
+minimal inline-SVG style rather than introducing Font Awesome (PRD §12.1 names FA, but switching
+every existing `Icon` call site is an unrelated, higher-risk change not requested); each rail icon
+carries a `title`/implicit accessible name via the `NavLink`'s own text content for a11y. Frontend
+lint+build clean. Verified end-to-end with Playwright, logged in as admin at 3 widths: 800px
+(tablet — icon rail, logo mark only, active-item highlight), 1440px (desktop — full labels +
+wordmark + username), 360px (mobile — drawer with icons+labels, opens/closes via hamburger) — no
+console errors beyond the pre-existing favicon 404.
+
 NOT built yet (do these next, in roughly this order):
 - Bengali i18n file (text is inline Bengali in components right now, not centralized —
   PRD §11.1 says texts belong in an i18n file; revisit if English is ever needed)
-- `md`-width icon-rail sidebar (needs a per-nav-item icon set designed first — PRD §12.7),
-  `FilterBar` as a bottom-sheet-with-button (current flex-wrap layout already reflows acceptably,
+- `FilterBar` as a bottom-sheet-with-button (current flex-wrap layout already reflows acceptably,
   low priority), per-page `Column` priority tuning beyond `InvoicesListPage`
 - Storybook (PRD §11.6, marked P2 — lowest priority)
 

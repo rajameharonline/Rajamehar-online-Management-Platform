@@ -4,7 +4,7 @@ import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 
-/** PRD §12.7: sidebar is a drawer below lg (<1024px), static beside content at lg+. */
+/** PRD §12.7: sidebar is a drawer below md (<768px), icon rail (64px) at md, full width at lg+. */
 export default function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   return (

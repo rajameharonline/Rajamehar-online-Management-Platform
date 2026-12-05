@@ -244,6 +244,27 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   change. Frontend lint+build clean. Verified with Playwright screenshots at both sizes (login page,
   dashboard sidebar) — renders correctly, no console errors besides the pre-existing favicon 404.
 - Next suggested: Bengali i18n centralization, mobile breakpoint audit — per §10 (Storybook is P2).
+- Mobile breakpoint audit (PRD §12.7), core layout pieces: `AppLayout`/`Sidebar`/`Topbar` — sidebar
+  is now a slide-in drawer (overlay + backdrop) below `lg` (1024px), opened via a hamburger button
+  in `Topbar`, closes on backdrop click/X/nav; static beside content at `lg`+ as before (icon-rail
+  at `md` from the PRD table was skipped — simplification, not yet built). `Column<T>` gained
+  `priority?: 1|2|3` (default 1); `DataTable` now renders rows as stacked cards (priority 1/2
+  fields only) below `md`, and the real `<table>` at `md`+ with priority-3 columns hidden until
+  `lg` — applied the PRD's own example priorities to `InvoicesListPage`'s columns, other pages
+  still default every column to priority 1 (safe, no regression, but not yet tuned per page).
+  `Dialog`/`ConfirmDialog`: bottom sheet (rounded top only, slides from bottom) below `sm`, centered
+  modal at `sm`+, both scrollable to `max-h-[90vh]`. Dashboard's `StatCard` grid fixed to
+  `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4` (PRD table) instead of 2 cols at every width. Added
+  `menu`/`filter` glyphs to `Icon`. NOT done this round (left for later, see §10 NOT-built):
+  `FormField` two-column groups at `sm`+ (every form is still one column always — no regression,
+  just not yet wider on desktop), `FilterBar` as a bottom-sheet filter button (current flex-wrap
+  layout already reflows acceptably on narrow screens, so left as is), sticky save/cancel bar on
+  mobile forms, `Tabs` horizontal scroll (not checked). No backend change. Frontend lint+build
+  clean; backend 63 tests unchanged. Verified with Playwright at 360px (mobile) and 1440px
+  (desktop): drawer open/close, plans list as cards vs. full table, dialog as bottom sheet vs.
+  centered modal, dashboard stat grid — screenshots confirm each, no console errors.
+- Next suggested: Bengali i18n centralization; the mobile items noted above as NOT done; Storybook
+  (P2, lowest priority).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
@@ -309,10 +330,17 @@ create + `EditStaffDialog` role-save/activate-deactivate) — see §8 for the fi
 Logo: `assets/brand/logo-mark.svg` + `components/ui/Logo.tsx` (`size`, `variant: mark|full`),
 used in `Sidebar` and `LoginPage` — see §8 for details.
 
+Mobile (PRD §12.7): `Sidebar` is a drawer below `lg`, `DataTable` is cards below `md` (full table +
+priority-hidden columns at `md`/`lg`), `Dialog` is a bottom sheet below `sm`, `StatCard` grid is
+1/2/4 cols — see §8 for the full breakdown and what's still not done (two-column forms, filter
+sheet, sticky form actions, tabs scroll, icon-rail sidebar at `md`).
+
 NOT built yet (do these next, in roughly this order):
 - Bengali i18n file (text is inline Bengali in components right now, not centralized —
   PRD §11.1 says texts belong in an i18n file; revisit if English is ever needed)
-- Mobile breakpoints beyond Tailwind defaults (PRD §12.7 responsive rules not yet audited)
+- Remaining PRD §12.7 responsive items: `FormField` two-column groups at `sm`+, `FilterBar` as a
+  bottom-sheet filter button, sticky save/cancel bar on mobile forms, `Tabs` horizontal scroll,
+  `md`-width icon-rail sidebar, per-page `Column` priority tuning beyond `InvoicesListPage`
 - Storybook (PRD §11.6, marked P2 — lowest priority)
 
 ## 9. Pitfalls already hit (avoid repeating)

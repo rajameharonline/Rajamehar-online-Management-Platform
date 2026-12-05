@@ -22,16 +22,17 @@ export default function InvoicesListPage() {
           {
             key: 'invoice_no',
             label: 'নং',
+            priority: 1,
             cell: (r) => (
               <Link to={`/invoices/${r.id}`} className="text-primary hover:underline">
                 {r.invoice_no}
               </Link>
             ),
           },
-          { key: 'period_month', label: 'মাস', cell: (r) => <DateText value={r.period_month} /> },
-          { key: 'total', label: 'মোট', align: 'right', cell: (r) => <Money value={r.total} /> },
-          { key: 'due_date', label: 'মেয়াদ', cell: (r) => <DateText value={r.due_date} /> },
-          { key: 'status', label: 'অবস্থা', cell: (r) => <StatusBadge status={r.status} /> },
+          { key: 'total', label: 'মোট', align: 'right', priority: 1, cell: (r) => <Money value={r.total} /> },
+          { key: 'status', label: 'অবস্থা', priority: 1, cell: (r) => <StatusBadge status={r.status} /> },
+          { key: 'period_month', label: 'মাস', priority: 2, cell: (r) => <DateText value={r.period_month} /> },
+          { key: 'due_date', label: 'মেয়াদ', priority: 3, cell: (r) => <DateText value={r.due_date} /> },
         ]}
         rows={rows}
         isLoading={isLoading}

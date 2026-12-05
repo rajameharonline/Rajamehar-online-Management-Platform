@@ -12,8 +12,8 @@ interface Props {
 export default function Dialog({ title, open, onClose, children }: Props) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-navy/40 p-4">
-      <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl">
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-navy/40 sm:items-center sm:p-4">
+      <div className="max-h-[90vh] w-full overflow-y-auto rounded-t-lg bg-white p-5 shadow-xl sm:max-w-md sm:rounded-lg">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-semibold text-navy">{title}</h2>
           <button onClick={onClose} aria-label="বন্ধ করুন" className="text-navy/50 hover:text-navy">

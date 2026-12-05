@@ -8,12 +8,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from apps.connections.models import Connection, ConnectionMac
 from apps.core.services import audit
-from apps.monitoring.models import Alert, DeviceHealth, DeviceStatusLog, RadiusSession
+from apps.monitoring.models import Alert, DeviceHealth, DeviceStatusLog, RadiusSession, UsageDaily
 from apps.network.models import Device
 from apps.notifications.services import notify_alert
 from common.mac import normalize_mac
@@ -46,6 +47,7 @@ def sync_radius_sessions(sessions: Iterable[AccountingSession]) -> dict:
     }
 
     synced = flagged = 0
+    usage = defaultdict(lambda: [0, 0])  # (connection_id, day) -> [in, out]
     for s in sessions:
         conn = conns.get(s.username)
         if conn is None:
@@ -54,6 +56,16 @@ def sync_radius_sessions(sessions: Iterable[AccountingSession]) -> dict:
         known = registered[conn.pk]
         mismatch = bool(mac and known and mac not in known)
         prev = existing.get((s.acct_session_id, s.nas_ip))
+        day = timezone.localdate(s.stopped_at or s.updated_at or timezone.now())
+        for i, (new, old) in enumerate(
+            (
+                (s.bytes_in, prev.bytes_in if prev else 0),
+                (s.bytes_out, prev.bytes_out if prev else 0),
+            )
+        ):
+            # counters only grow within a session; a smaller value means the NAS restarted the
+            # counter, so the new value itself is the traffic since then
+            usage[(conn.pk, day)][i] += new - old if new >= old else new
         RadiusSession.objects.update_or_create(
             acct_session_id=s.acct_session_id,
             nas_ip=s.nas_ip,
@@ -89,7 +101,22 @@ def sync_radius_sessions(sessions: Iterable[AccountingSession]) -> dict:
                     "registered": sorted(known),
                 },
             )
+    _add_usage(usage)
     return {"synced": synced, "flagged": flagged}
+
+
+@transaction.atomic
+def _add_usage(usage: dict) -> None:
+    for (conn_id, day), (b_in, b_out) in usage.items():
+        if not (b_in or b_out):
+            continue
+        row, created = UsageDaily.objects.select_for_update().get_or_create(
+            connection_id=conn_id, day=day, defaults={"bytes_in": b_in, "bytes_out": b_out}
+        )
+        if not created:
+            UsageDaily.objects.filter(pk=row.pk).update(
+                bytes_in=F("bytes_in") + b_in, bytes_out=F("bytes_out") + b_out
+            )
 
 
 # --- Device health (PRD §5.2: poll every 30 s, alert within 2 min) ---------------------------

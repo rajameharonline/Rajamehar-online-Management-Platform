@@ -37,6 +37,7 @@ import PlanDetailPage from '../pages/plans/PlanDetailPage';
 import PlanFormPage from '../pages/plans/PlanFormPage';
 import PlansListPage from '../pages/plans/PlansListPage';
 import DowntimeReportPage from '../pages/reports/DowntimeReportPage';
+import TopUsersPage from '../pages/reports/TopUsersPage';
 import StaffListPage from '../pages/staff/StaffListPage';
 import TicketDetailPage from '../pages/tickets/TicketDetailPage';
 import TicketFormPage from '../pages/tickets/TicketFormPage';
@@ -68,6 +69,7 @@ export default function App() {
           <Route path="/tickets/:id" element={<TicketDetailPage />} />
           <Route path="/accounting/expenses" element={<ExpensesPage />} />
           <Route path="/accounting/cash" element={<CashClosingPage />} />
+          <Route path="/reports/usage" element={<TopUsersPage />} />
           <Route path="/reports/finance" element={<FinanceReportPage />} />
           <Route path="/work-orders" element={<WorkOrdersListPage />} />
           <Route path="/work-orders/:id" element={<WorkOrderDetailPage />} />

@@ -188,3 +188,22 @@ class ConnectionStatusLog(AppendOnlyModel):
             models.Index(fields=["connection", "-changed_at"]),
             models.Index(fields=["changed_at"]),
         ]
+
+
+class UsageDaily(models.Model):
+    """PRD §5.2 P0 "মাসিক ইউজেজ ও ট্রাফিক গ্রাফ (RADIUS accounting থেকে), টোপ ইউজার".
+    Traffic per connection per Asia/Dhaka day, accumulated by `sync_radius_sessions` from the
+    growth of each session's RADIUS octet counters between syncs (so a long session is spread over
+    the days it was actually used). `bytes_in` = customer upload (acctinputoctets), `bytes_out` =
+    customer download (acctoutputoctets)."""
+
+    connection = models.ForeignKey(
+        "connections.Connection", on_delete=models.PROTECT, related_name="usage"
+    )
+    day = models.DateField()
+    bytes_in = models.BigIntegerField(default=0)
+    bytes_out = models.BigIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["connection", "day"], name="uniq_usage_day")]
+        indexes = [models.Index(fields=["day"])]

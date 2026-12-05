@@ -93,3 +93,22 @@ export interface StatusLogEntry {
   status: 'online' | 'offline' | 'unknown';
   changed_at: string;
 }
+
+export interface UsagePoint {
+  bytes_in: number; // customer upload
+  bytes_out: number; // customer download
+}
+
+export interface ConnectionUsage extends UsagePoint {
+  month: string;
+  daily: (UsagePoint & { day: string })[];
+  monthly: (UsagePoint & { month: string })[];
+}
+
+export interface TopUser extends UsagePoint {
+  connection: string;
+  pppoe_username: string | null;
+  customer_name: string;
+  plan_name: string;
+  total: number;
+}

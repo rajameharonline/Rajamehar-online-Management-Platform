@@ -144,6 +144,9 @@ Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting
 - [x] Field service work orders (survey/install/repair, technician role, schedule) — see §8
 - [x] Accounting: expenses (void, never edit), daily cash closing, mini P&L + cash flow, dues aging
 - [x] Client timeline + call log + follow-up reminders (PRD §4.3 P1)
+- [x] Monthly usage + daily traffic graph + top users from RADIUS accounting (PRD §5.2 P0)
+- [ ] Other P0 gaps found in PRD §4: invoice/receipt PDF, customer CSV import/export, plan change
+  with pro-rata, customer documents/geo-location, Terminated status, ticket attachments
 - [ ] Resellers + commission (**PRD §15 open question — ask the user how commission works**)
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 
@@ -781,6 +784,32 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: resellers + commission (needs the user's rules), finance CSV export; still
   blocked: V-SOL OIDs, SMS provider, CLI adapter sample output, mobile apps.
 
+- Usage + traffic graph + top users (PRD §5.2 P0 "মাসিক ইউজেজ ও ট্রাফিক গ্রাফ (RADIUS accounting
+  থেকে), টোপ ইউজার" — found unbuilt while re-scanning the PRD's P0 list). New
+  `monitoring.UsageDaily` (migration `monitoring/0008`; connection PROTECT, Asia/Dhaka `day`,
+  bytes_in = customer upload, bytes_out = customer download; unique(connection, day)).
+  `sync_radius_sessions` now adds each session's counter growth since the previous sync to the day
+  of the reading (`stopped_at`/`updated_at`/now), so long sessions spread over the days they were
+  used; a smaller counter than last time = NAS counter reset → the new value is the delta; first
+  sight of a session counts its whole counter on that day (approximation). `apps/monitoring/
+  usage.py`: `connection_usage(conn, month)` (every day of the month up to today, zero-filled, +
+  last 12 months totals via TruncMonth), `top_users(month, limit)`. API (admin/noc/support):
+  `GET /api/v1/monitoring/usage/<connection public_id>/?month=YYYY-MM`,
+  `GET /api/v1/monitoring/usage/top/?month=&limit=` (max 100; bad month → 400). Frontend: new
+  `components/charts/UsageBars.tsx` (hand-rolled SVG — no chart lib in package.json; follows the
+  dataviz skill: palette #1A73A8 download / #C46A12 upload **validated** with the skill's
+  `validate_palette.js` (the brand #08648A failed its chroma floor), ≤24px columns, 4px rounded top,
+  2px gap between stacked segments, hairline grid, one byte axis, legend, per-column hover
+  tooltip); `pages/connections/UsageSection` on connection detail (month picker, totals, graph ⇄
+  table toggle as the accessible table view); `pages/reports/TopUsersPage` (`/reports/usage`,
+  sidebar "ডাটা ব্যবহার", `activity` icon); `formatBytes()` extracted in format.tsx. Tests: 110
+  passing (1 new `apps/monitoring/tests/test_usage.py`: growth per day, no-growth resync, counter
+  reset, unknown user ignored, API month/RBAC). Ruff/black/migrations/OpenAPI clean. Verified with
+  Playwright (4 seeded days + 2 real syncs): chart + tooltip, table toggle, top users ranked
+  rahim 36.5 GB > karim 8.8 GB > salma 1 GB; no console errors.
+- Next suggested (P0 gaps, in order): invoice/receipt PDF (PRD §4.2), customer CSV import/export
+  (§4.1), plan upgrade/downgrade with pro-rata (§4.1), Terminated status, ticket attachments.
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -811,7 +840,7 @@ with convert-to-customer action), `/plans` (list, new/create form, detail with p
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
 activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login), `/network/onus` (list,
-detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail), `/accounting/expenses`, `/accounting/cash`, `/reports/finance`.
+detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail), `/accounting/expenses`, `/accounting/cash`, `/reports/finance`, `/reports/usage` (top users) + usage graph on connection detail.
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).

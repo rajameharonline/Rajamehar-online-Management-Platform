@@ -195,3 +195,33 @@ class ConnectionStatusLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = ConnectionStatusLog
         fields = ["id", "status", "changed_at"]
+
+
+class _UsageDay(serializers.Serializer):
+    day = serializers.DateField()
+    bytes_in = serializers.IntegerField()
+    bytes_out = serializers.IntegerField()
+
+
+class _UsageMonth(serializers.Serializer):
+    month = serializers.DateField()
+    bytes_in = serializers.IntegerField()
+    bytes_out = serializers.IntegerField()
+
+
+class ConnectionUsageSerializer(serializers.Serializer):
+    month = serializers.DateField()
+    bytes_in = serializers.IntegerField()
+    bytes_out = serializers.IntegerField()
+    daily = _UsageDay(many=True)
+    monthly = _UsageMonth(many=True)
+
+
+class TopUserSerializer(serializers.Serializer):
+    connection = serializers.UUIDField()
+    pppoe_username = serializers.CharField(allow_null=True)
+    customer_name = serializers.CharField()
+    plan_name = serializers.CharField()
+    bytes_in = serializers.IntegerField()
+    bytes_out = serializers.IntegerField()
+    total = serializers.IntegerField()

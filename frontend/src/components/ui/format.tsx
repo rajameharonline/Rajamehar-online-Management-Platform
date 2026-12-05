@@ -16,7 +16,8 @@ export function DateTimeText({ value }: { value: string | null }) {
   return <span className="tabular-nums">{new Date(value).toLocaleString('bn-BD', opts)}</span>;
 }
 
-export function BytesText({ value }: { value: number }) {
+/** "1.5 GB" (binary units). */
+export function formatBytes(value: number): string {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let n = value;
   let i = 0;
@@ -24,7 +25,11 @@ export function BytesText({ value }: { value: number }) {
     n /= 1024;
     i += 1;
   }
-  return <span className="tabular-nums">{`${n.toFixed(i ? 1 : 0)} ${units[i]}`}</span>;
+  return `${n.toFixed(i ? 1 : 0)} ${units[i]}`;
+}
+
+export function BytesText({ value }: { value: number }) {
+  return <span className="tabular-nums">{formatBytes(value)}</span>;
 }
 
 export function MacText({ value }: { value: string }) {

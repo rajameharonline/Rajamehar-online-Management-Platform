@@ -15,10 +15,12 @@ from apps.monitoring.selectors import (
 from apps.monitoring.serializers import (
     AlertSerializer,
     ConnectionStatusLogSerializer,
+    ConnectionUsageSerializer,
     DowntimeQuerySerializer,
     DowntimeReportSerializer,
     IncidentSerializer,
     RadiusSessionSerializer,
+    TopUserSerializer,
 )
 from apps.monitoring.services import acknowledge_alert
 from common.permissions import ADMIN, NOC, SUPPORT, HasRole
@@ -100,3 +102,51 @@ class DowntimeReportView(APIView):
         q.is_valid(raise_exception=True)
         report = downtime_report(q.validated_data["start"], q.validated_data["end"])
         return Response(DowntimeReportSerializer(report).data)
+
+
+def _month(request):
+    from rest_framework.exceptions import ValidationError
+
+    from apps.monitoring.usage import parse_month
+
+    try:
+        return parse_month(request.query_params.get("month"))
+    except ValueError as exc:
+        raise ValidationError({"month": "use YYYY-MM"}) from exc
+
+
+MONTH = OpenApiParameter("month", str, description="YYYY-MM, default this month")
+
+
+class ConnectionUsageView(APIView):
+    """Daily traffic of one connection for a month + the last 12 months' totals."""
+
+    permission_classes = [HasRole]
+    allowed_roles = [ADMIN, NOC, SUPPORT]
+
+    @extend_schema(parameters=[MONTH], responses=ConnectionUsageSerializer)
+    def get(self, request, public_id):
+        from django.shortcuts import get_object_or_404
+
+        from apps.connections.models import Connection
+        from apps.monitoring.usage import connection_usage
+
+        conn = get_object_or_404(Connection, public_id=public_id)
+        return Response(ConnectionUsageSerializer(connection_usage(conn, _month(request))).data)
+
+
+class TopUsersView(APIView):
+    """Connections with the most traffic in a month (`?limit=`, max 100)."""
+
+    permission_classes = [HasRole]
+    allowed_roles = [ADMIN, NOC, SUPPORT]
+
+    @extend_schema(
+        parameters=[MONTH, OpenApiParameter("limit", int)], responses=TopUserSerializer(many=True)
+    )
+    def get(self, request):
+        from apps.monitoring.usage import top_users
+
+        limit = request.query_params.get("limit", "20")
+        limit = min(int(limit), 100) if limit.isdigit() else 20
+        return Response(TopUserSerializer(top_users(_month(request), limit), many=True).data)

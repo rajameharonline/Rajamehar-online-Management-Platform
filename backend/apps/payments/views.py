@@ -19,6 +19,7 @@ from apps.payments.serializers import (
     BkashCreateResponseSerializer,
     BkashCreateSerializer,
     PaymentCreateSerializer,
+    PaymentDetailSerializer,
     PaymentSerializer,
 )
 from apps.payments.services import record_payment
@@ -78,6 +79,23 @@ class PaymentCreateView(APIView):
             },
         )
         return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
+
+
+class PaymentDetailView(APIView):
+    """Read-only detail: a payment plus which invoices it was allocated to."""
+
+    permission_classes = [HasRole]
+    allowed_roles = [ADMIN, BILLING, SUPPORT]
+
+    @extend_schema(responses={200: PaymentDetailSerializer})
+    def get(self, request, public_id):
+        payment = get_object_or_404(
+            Payment.objects.select_related("customer", "received_by").prefetch_related(
+                "allocations__invoice"
+            ),
+            public_id=public_id,
+        )
+        return Response(PaymentDetailSerializer(payment).data)
 
 
 class BkashCreateView(APIView):

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.payments.models import Payment
+from apps.payments.models import Allocation, Payment
 
 
 class PaymentCreateSerializer(serializers.Serializer):
@@ -16,6 +16,23 @@ class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
         fields = ["id", "customer", "method", "amount", "status", "paid_at"]
+
+
+class AllocationSerializer(serializers.ModelSerializer):
+    invoice = serializers.UUIDField(source="invoice.public_id", read_only=True)
+    invoice_no = serializers.CharField(source="invoice.invoice_no", read_only=True)
+
+    class Meta:
+        model = Allocation
+        fields = ["invoice", "invoice_no", "amount"]
+
+
+class PaymentDetailSerializer(PaymentSerializer):
+    received_by = serializers.CharField(source="received_by.username", read_only=True)
+    allocations = AllocationSerializer(many=True, read_only=True)
+
+    class Meta(PaymentSerializer.Meta):
+        fields = PaymentSerializer.Meta.fields + ["note", "received_by", "allocations"]
 
 
 class BkashCreateSerializer(serializers.Serializer):

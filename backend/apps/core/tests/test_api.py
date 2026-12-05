@@ -72,6 +72,31 @@ def test_invoice_task_idempotent_and_api_readonly(active_conn):
     assert c.post("/api/v1/billing/invoices/", {}).status_code == 405
 
 
+def test_invoice_detail_exposes_lines(active_conn):
+    generate_monthly_invoices_task("2026-12-01")
+    c = client_for("billing")
+    inv = c.get("/api/v1/billing/invoices/").json()["results"][0]
+    detail = c.get(f"/api/v1/billing/invoices/{inv['id']}/").json()
+    assert detail["connection"] == str(active_conn.public_id)
+    assert len(detail["lines"]) == 1
+    assert detail["lines"][0]["amount"]
+
+
+def test_payment_detail_shows_allocations(active_conn):
+    generate_monthly_invoices_task("2026-12-01")
+    c = client_for("billing")
+    body = {"customer": str(active_conn.customer.public_id), "amount": "500", "method": "cash"}
+    pay = c.post(
+        "/api/v1/payments/", body, format="json", headers={"Idempotency-Key": "pd1"}
+    ).json()
+    r = c.get(f"/api/v1/payments/{pay['id']}/")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["received_by"] == "u-billing"
+    assert len(data["allocations"]) == 1
+    assert data["allocations"][0]["amount"] == "500.00"
+
+
 def test_payment_api_idempotency(active_conn):
     generate_monthly_invoices_task("2026-12-01")
     c = client_for("billing")

@@ -10,8 +10,10 @@ import CustomerDetailPage from '../pages/customers/CustomerDetailPage';
 import CustomerFormPage from '../pages/customers/CustomerFormPage';
 import CustomersListPage from '../pages/customers/CustomersListPage';
 import DashboardPage from '../pages/dashboard/DashboardPage';
+import InvoiceDetailPage from '../pages/invoices/InvoiceDetailPage';
 import InvoicesListPage from '../pages/invoices/InvoicesListPage';
 import LoginPage from '../pages/login/LoginPage';
+import PaymentDetailPage from '../pages/payments/PaymentDetailPage';
 import PaymentsListPage from '../pages/payments/PaymentsListPage';
 import TicketDetailPage from '../pages/tickets/TicketDetailPage';
 import TicketsListPage from '../pages/tickets/TicketsListPage';
@@ -30,7 +32,9 @@ export default function App() {
           <Route path="/connections/new" element={<ConnectionFormPage />} />
           <Route path="/connections/:id" element={<ConnectionDetailPage />} />
           <Route path="/invoices" element={<InvoicesListPage />} />
+          <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
           <Route path="/payments" element={<PaymentsListPage />} />
+          <Route path="/payments/:id" element={<PaymentDetailPage />} />
           <Route path="/tickets" element={<TicketsListPage />} />
           <Route path="/tickets/:id" element={<TicketDetailPage />} />
         </Route>

@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 import PageHeader from '../../components/layout/PageHeader';
 import Pagination from '../../components/table/Pagination';
 import DataTable from '../../components/table/DataTable';
@@ -14,7 +16,15 @@ export default function PaymentsListPage() {
       <PageHeader title="পেমেন্ট" />
       <DataTable
         columns={[
-          { key: 'paid_at', label: 'সময়', cell: (r) => <DateText value={r.paid_at} /> },
+          {
+            key: 'paid_at',
+            label: 'সময়',
+            cell: (r) => (
+              <Link to={`/payments/${r.id}`} className="text-primary hover:underline">
+                <DateText value={r.paid_at} />
+              </Link>
+            ),
+          },
           { key: 'method', label: 'মাধ্যম' },
           { key: 'amount', label: 'পরিমাণ', align: 'right', cell: (r) => <Money value={r.amount} /> },
           { key: 'status', label: 'অবস্থা', cell: (r) => <StatusBadge status={r.status} /> },

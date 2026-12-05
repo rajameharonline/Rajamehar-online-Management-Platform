@@ -14,7 +14,11 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
     lookup_field = "public_id"
 
     def get_queryset(self):
-        qs = Invoice.objects.select_related("customer").order_by("-period_month", "id")
+        qs = (
+            Invoice.objects.select_related("customer", "connection")
+            .prefetch_related("lines")
+            .order_by("-period_month", "id")
+        )
         p = self.request.query_params
         if p.get("status"):
             qs = qs.filter(status=p["status"])

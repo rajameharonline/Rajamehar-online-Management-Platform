@@ -115,8 +115,8 @@ Phase 1 – MVP
 - [x] Audit log for all staff writes (customers, plans, connections, payments/bKash,
   devices, credentials, staff, device sync) via `common.audit_mixin.AuditedMixin`
 - [x] Web UI started: login, dashboard, customers (list/detail/form), connections
-  (list/detail+actions, new/create form), invoices (list), payments (list), tickets
-  (list/detail) — see §10
+  (list/detail+actions, new/create form), invoices (list+detail), payments (list+detail),
+  tickets (list/detail) — see §10
 - [ ] Django admin registrations for all models
 - [ ] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
 - [ ] docker-compose: FreeRADIUS DB + schema; `suspended` group (Auth-Type Reject) + plan groups
@@ -162,6 +162,16 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   end-to-end with Playwright against a live backend+frontend (screenshots sent to user, no console
   errors): customer search/select, plan dropdown, PPPoE username, save → navigates to detail page.
 - Next suggested: invoice/payment detail pages, ticket create form, lead pages per §10.
+- Built invoice + payment detail pages. Backend: `InvoiceSerializer` nests `lines` + `connection`;
+  added `PaymentDetailView`/`PaymentDetailSerializer` (`GET /api/v1/payments/<public_id>/`,
+  roles admin/billing/support) nesting `allocations` (invoice public_id + invoice_no + amount) and
+  `received_by` username. Frontend: `pages/invoices/InvoiceDetailPage.tsx`+`useInvoice.ts`,
+  `pages/payments/PaymentDetailPage.tsx`+`usePayment.ts`; list pages link invoice_no/paid_at to
+  `/invoices/:id` and `/payments/:id`. New regression tests `test_invoice_detail_exposes_lines`,
+  `test_payment_detail_shows_allocations`. Tests: 62 passing. Verified end-to-end with Playwright
+  (login → invoice detail shows line items → payment detail shows allocated invoice → link back
+  to invoice detail), no console errors.
+- Next suggested: ticket create form, lead pages per §10.
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
@@ -186,14 +196,19 @@ Design system (PRD §12, tokens in `tailwind.config.js` matching §12.5.1 exactl
 
 Built: `/login`, `/` (dashboard, 4 StatCards), `/customers` (list+search, new, detail with
 তথ্য/বিল/সংযোগ/টিকেট tabs), `/connections` (list, new/create form, detail with
-activate/suspend/disconnect via ConfirmDialog+reason, MAC list), `/invoices` (list),
-`/payments` (list), `/tickets` (list, detail with comment box + status dropdown + timeline).
+activate/suspend/disconnect via ConfirmDialog+reason, MAC list), `/invoices` (list, detail with
+line items), `/payments` (list, detail with allocated invoices), `/tickets` (list, detail with
+comment box + status dropdown + timeline).
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).
+Invoice/payment detail pages: `InvoiceSerializer` now nests `lines` (+`connection`); new
+`PaymentDetailView`/`PaymentDetailSerializer` (`GET /api/v1/payments/<public_id>/`) nests
+`allocations` (invoice + amount) and `received_by`. List pages link `invoice_no`/`paid_at` to the
+detail routes `/invoices/:id`, `/payments/:id`. Verified end-to-end with Playwright.
 
 NOT built yet (do these next, in roughly this order):
-- Invoice/payment detail pages, ticket create form, lead pages
+- Ticket create form, lead pages
 - Network device/credential pages (admin), staff/role management page
 - Plan management page (plans + price history)
 - Bengali i18n file (text is inline Bengali in components right now, not centralized —

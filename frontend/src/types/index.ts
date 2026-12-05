@@ -69,10 +69,18 @@ export interface Connection {
   macs: ConnectionMac[];
 }
 
+export interface InvoiceLine {
+  description: string;
+  qty: number;
+  unit_price: string;
+  amount: string;
+}
+
 export interface Invoice {
   id: string;
   invoice_no: string;
   customer: string;
+  connection?: string;
   period_month: string;
   subtotal: string;
   vat: string;
@@ -81,14 +89,25 @@ export interface Invoice {
   paid_amount: string;
   due_date: string;
   status: InvoiceStatus;
+  lines?: InvoiceLine[];
+}
+
+export interface Allocation {
+  invoice: string;
+  invoice_no: string;
+  amount: string;
 }
 
 export interface Payment {
   id: string;
+  customer?: string;
   method: 'cash' | 'bkash' | 'nagad' | 'bank' | 'wallet';
   amount: string;
   status: 'pending' | 'success' | 'failed' | 'refunded';
   paid_at: string | null;
+  note?: string;
+  received_by?: string | null;
+  allocations?: Allocation[];
 }
 
 export interface TicketEvent {

@@ -285,6 +285,18 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   `FormGrid`/`FormActions` (optional polish, not required — current one-column layout already
   works on every screen size); Storybook (P2, lowest priority); icon-rail sidebar (needs a nav
   icon set designed first).
+- Converted the remaining standalone page forms to `FormGrid`/`FormActions`: `PlanForm`,
+  `DeviceForm`, `LeadForm`, `TicketForm` (removed their `space-y-4` + manual save-row markup, same
+  pattern as `CustomerForm`/`ConnectionForm`). Full-width fields (`CustomerPicker`, the ticket body
+  `Textarea`) wrapped in `sm:col-span-2` or kept outside the grid, matching how `ConnectionForm`
+  already handled its picker. Left as one column, by design: the small create `Dialog` forms
+  (`PlanDetailPage` add-price, `CredentialsListPage` create, `StaffListPage` create/edit) — dialogs
+  are `max-w-md`, too narrow for a second column to help. No backend change. Frontend lint+build
+  clean; backend 63 tests unchanged. Verified with Playwright: all four forms render correctly at
+  1440px (two columns) and `TicketForm` at 360px (one column, sticky action bar) — no console
+  errors beyond the pre-existing favicon 404.
+- Next suggested: Bengali i18n centralization; Storybook (P2); icon-rail sidebar (needs a nav icon
+  set); `FilterBar` bottom sheet (low priority, current flex-wrap already works).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
@@ -356,12 +368,13 @@ priority-hidden columns at `md`/`lg`), `Dialog` is a bottom sheet below `sm`, `S
 two columns at `sm`+ with a sticky mobile save bar (applied so far only to `CustomerForm` and
 `ConnectionForm` as a reference) — see §8 for the full breakdown and what's still not done.
 
+All standalone page-level forms (customers, connections, plans, devices, leads, tickets) now use
+`FormGrid`/`FormActions`. Only the small create `Dialog` forms (plan add-price, credential create,
+staff create/edit) are still one column — left that way on purpose, dialogs are `max-w-md`.
+
 NOT built yet (do these next, in roughly this order):
 - Bengali i18n file (text is inline Bengali in components right now, not centralized —
   PRD §11.1 says texts belong in an i18n file; revisit if English is ever needed)
-- Convert the remaining forms (plans, tickets, leads, devices, staff, add-price/add-credential
-  dialogs) from plain `space-y-*` to `FormGrid`/`FormActions` — optional polish, every form already
-  works at every screen width, this only adds the two-column desktop layout and sticky mobile bar
 - `md`-width icon-rail sidebar (needs a per-nav-item icon set designed first — PRD §12.7),
   `FilterBar` as a bottom-sheet-with-button (current flex-wrap layout already reflows acceptably,
   low priority), per-page `Column` priority tuning beyond `InvoicesListPage`

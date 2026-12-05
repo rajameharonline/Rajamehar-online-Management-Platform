@@ -223,6 +223,18 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   Tests: 63 passing (no app-code change this round, only `admin.py` files + `common/admin.py`).
 - Next suggested: Bengali i18n centralization, wider Toast usage in mutations, mobile breakpoint
   audit — per §10.
+- Wired `useToast` into the remaining untouched mutations: `TicketDetailPage` (status-change
+  `<Select>` — success/error toast; comment-add already had an error toast from before, unchanged),
+  `PlanDetailPage`'s add-price `Dialog`, `CredentialsListPage`'s create `Dialog`, `StaffListPage`'s
+  create `Dialog` and its `EditStaffDialog` (both the role-save and activate/deactivate buttons —
+  split `EditStaffDialog` into its own file `pages/staff/EditStaffDialog.tsx` since adding toast
+  code pushed `StaffListPage.tsx` over ESLint's 150-line `max-lines` limit). No backend change.
+  `ConnectionActionBar` already had Toast from an earlier session. Ruff/black/pytest (63 passing,
+  unchanged) and frontend lint+build clean. Verified end-to-end with Playwright: add-price on a
+  plan and create-staff each show the Bengali success toast and the data persists (screenshots).
+  Toast coverage is now complete across all mutating dialogs/forms in the app.
+- Next suggested: Bengali i18n centralization, Logo component + brand SVGs, mobile breakpoint
+  audit — per §10 (Storybook is P2, lowest priority of what's left there).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
@@ -281,13 +293,16 @@ Playwright selector ambiguity made the on-screen check misleading — see §9).
 Django admin: every model registered (see §8 entry for the full list and per-model rules);
 `common/admin.py`'s `ReadOnlyAdminMixin` locks down `AppendOnlyModel`-backed admins.
 
+Toast is now wired into every mutating dialog/form (`ConnectionActionBar`, `TicketDetailPage`
+comment+status, `PlanDetailPage` add-price, `CredentialsListPage` create, `StaffListPage`
+create + `EditStaffDialog` role-save/activate-deactivate) — see §8 for the final round.
+
 NOT built yet (do these next, in roughly this order):
 - Bengali i18n file (text is inline Bengali in components right now, not centralized —
   PRD §11.1 says texts belong in an i18n file; revisit if English is ever needed)
-- Storybook (PRD §11.6, marked P2)
 - Logo component + actual SVG brand assets (`assets/brand/`) — PageHeader/Sidebar use text only
 - Mobile breakpoints beyond Tailwind defaults (PRD §12.7 responsive rules not yet audited)
-- Toast is not yet wired into most mutations (only ConnectionActionBar uses it)
+- Storybook (PRD §11.6, marked P2 — lowest priority)
 
 ## 9. Pitfalls already hit (avoid repeating)
 - `black` reformats lines; scripted string replacements after formatting may silently not match —

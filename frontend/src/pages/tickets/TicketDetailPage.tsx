@@ -7,6 +7,7 @@ import Button from '../../components/ui/Button';
 import { FormField, Select, TextInput } from '../../components/ui/FormField';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import StatusBadge from '../../components/ui/StatusBadge';
+import { useToast } from '../../components/ui/Toast';
 import TicketTimeline from './TicketTimeline';
 import { useAddComment, useChangeStatus, useTicket } from './useTicket';
 
@@ -18,6 +19,7 @@ export default function TicketDetailPage() {
   const addComment = useAddComment(id);
   const changeStatus = useChangeStatus(id);
   const [comment, setComment] = useState('');
+  const toast = useToast();
 
   if (isLoading) return <Skeleton rows={6} />;
   if (error || !ticket) return <ErrorState message="টিকেট পাওয়া যায়নি" />;
@@ -25,7 +27,10 @@ export default function TicketDetailPage() {
   const submitComment = (e: React.FormEvent) => {
     e.preventDefault();
     if (!comment.trim()) return;
-    addComment.mutate(comment, { onSuccess: () => setComment('') });
+    addComment.mutate(comment, {
+      onSuccess: () => setComment(''),
+      onError: () => toast('danger', 'নোট যুক্ত করা যায়নি'),
+    });
   };
 
   return (
@@ -39,7 +44,12 @@ export default function TicketDetailPage() {
             <Select
               value={ticket.status}
               disabled={['resolved', 'closed'].includes(ticket.status)}
-              onChange={(e) => changeStatus.mutate(e.target.value as (typeof STATUS_OPTIONS)[number])}
+              onChange={(e) =>
+                changeStatus.mutate(e.target.value as (typeof STATUS_OPTIONS)[number], {
+                  onSuccess: () => toast('success', 'অবস্থা আপডেট হয়েছে'),
+                  onError: () => toast('danger', 'অবস্থা পরিবর্তন ব্যর্থ হয়েছে'),
+                })
+              }
             >
               {STATUS_OPTIONS.map((s) => (
                 <option key={s} value={s}>

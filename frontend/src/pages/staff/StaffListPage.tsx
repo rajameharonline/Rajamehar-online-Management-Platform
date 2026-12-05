@@ -10,42 +10,12 @@ import { FormField, TextInput } from '../../components/ui/FormField';
 import Icon from '../../components/ui/Icon';
 import PermissionGate from '../../components/ui/PermissionGate';
 import StatusBadge from '../../components/ui/StatusBadge';
+import { useToast } from '../../components/ui/Toast';
 import { usePaginatedQuery } from '../../hooks/usePaginatedQuery';
 import type { Role, Staff } from '../../types';
+import EditStaffDialog from './EditStaffDialog';
 import RoleCheckboxes from './RoleCheckboxes';
-import { useCreateStaff, useUpdateStaff } from './useStaff';
-
-function EditStaffDialog({ staff, onClose }: { staff: Staff; onClose: () => void }) {
-  const update = useUpdateStaff(staff.id);
-  const [roles, setRoles] = useState<Role[]>(staff.roles);
-
-  return (
-    <Dialog title={staff.username} open onClose={onClose}>
-      <div className="space-y-3">
-        <FormField label="রোল">
-          <RoleCheckboxes value={roles} onChange={setRoles} />
-        </FormField>
-        <div className="flex justify-between gap-2 pt-2">
-          <Button
-            variant={staff.is_active ? 'danger' : 'secondary'}
-            type="button"
-            onClick={() => update.mutate({ is_active: !staff.is_active }, { onSuccess: onClose })}
-            isLoading={update.isPending}
-          >
-            {staff.is_active ? 'নিষ্ক্রিয় করুন' : 'সক্রিয় করুন'}
-          </Button>
-          <Button
-            type="button"
-            onClick={() => update.mutate({ roles }, { onSuccess: onClose })}
-            isLoading={update.isPending}
-          >
-            রোল সেভ করুন
-          </Button>
-        </div>
-      </div>
-    </Dialog>
-  );
-}
+import { useCreateStaff } from './useStaff';
 
 export default function StaffListPage() {
   const { rows, count, isLoading, error, page, setPage } = usePaginatedQuery<Staff>('staff', '/accounts/staff/');
@@ -55,6 +25,7 @@ export default function StaffListPage() {
   const [form, setForm] = useState({ username: '', password: '', email: '' });
   const [roles, setRoles] = useState<Role[]>([]);
   const [formError, setFormError] = useState('');
+  const toast = useToast();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,8 +35,10 @@ export default function StaffListPage() {
       setOpen(false);
       setForm({ username: '', password: '', email: '' });
       setRoles([]);
+      toast('success', 'স্টাফ যুক্ত হয়েছে');
     } catch (err) {
       setFormError(err instanceof ApiError ? JSON.stringify(err.body) : 'ব্যর্থ হয়েছে');
+      toast('danger', 'স্টাফ যুক্ত করা যায়নি');
     }
   };
 

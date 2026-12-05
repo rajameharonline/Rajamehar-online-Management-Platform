@@ -11,6 +11,7 @@ import { FormField, TextInput } from '../../components/ui/FormField';
 import PermissionGate from '../../components/ui/PermissionGate';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import StatusBadge from '../../components/ui/StatusBadge';
+import { useToast } from '../../components/ui/Toast';
 import { useAddPlanPrice, usePlan } from './usePlan';
 
 export default function PlanDetailPage() {
@@ -20,6 +21,7 @@ export default function PlanDetailPage() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ price: '', vat_pct: '0', effective_from: '' });
   const [formError, setFormError] = useState('');
+  const toast = useToast();
 
   if (isLoading) return <Skeleton rows={5} />;
   if (error || !plan) return <ErrorState message="প্ল্যান পাওয়া যায়নি" />;
@@ -31,8 +33,10 @@ export default function PlanDetailPage() {
       await addPrice.mutateAsync(form);
       setOpen(false);
       setForm({ price: '', vat_pct: '0', effective_from: '' });
+      toast('success', 'নতুন মূল্য যুক্ত হয়েছে');
     } catch (err) {
       setFormError(err instanceof ApiError ? JSON.stringify(err.body) : 'ব্যর্থ হয়েছে');
+      toast('danger', 'মূল্য যুক্ত করা যায়নি');
     }
   };
 

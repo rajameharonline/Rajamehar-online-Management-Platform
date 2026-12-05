@@ -10,6 +10,7 @@ import { FormField, Select, TextInput } from '../../components/ui/FormField';
 import Icon from '../../components/ui/Icon';
 import PermissionGate from '../../components/ui/PermissionGate';
 import { DateText } from '../../components/ui/format';
+import { useToast } from '../../components/ui/Toast';
 import { usePaginatedQuery } from '../../hooks/usePaginatedQuery';
 import type { CredentialRef } from '../../types';
 import { useCreateCredential } from './useDevice';
@@ -25,6 +26,7 @@ export default function CredentialsListPage() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ vault_key: '', kind: 'api' as CredentialRef['kind'] });
   const [formError, setFormError] = useState('');
+  const toast = useToast();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,8 +35,10 @@ export default function CredentialsListPage() {
       await create.mutateAsync(form);
       setOpen(false);
       setForm({ vault_key: '', kind: 'api' });
+      toast('success', 'ক্রেডেনশিয়াল যুক্ত হয়েছে');
     } catch (err) {
       setFormError(err instanceof ApiError ? JSON.stringify(err.body) : 'ব্যর্থ হয়েছে');
+      toast('danger', 'ক্রেডেনশিয়াল যুক্ত করা যায়নি');
     }
   };
 

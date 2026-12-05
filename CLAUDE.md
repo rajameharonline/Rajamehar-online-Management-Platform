@@ -123,8 +123,10 @@ Phase 1 – MVP
 - [x] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
 - [x] docker-compose: FreeRADIUS DB + schema; `suspended` group (Auth-Type Reject) + plan groups
 - [ ] Verify on real hardware/sandbox: MikroTik staging router, FreeRADIUS, bKash sandbox
-Phase 2: SNMP/OLT (V-SOL V1600D4-L/D8, ~100 OLTs, mixed firmware, capability probe), alerts,
-MAC-mismatch flagging, customer app, staff app, SMS (provider not chosen yet), customer self-pay bKash.
+Phase 2
+- [x] MAC-mismatch flagging (RADIUS accounting → `monitoring.RadiusSession`, PRD §5.2) — see §8
+- [ ] SNMP/OLT (V-SOL V1600D4-L/D8, ~100 OLTs, mixed firmware, capability probe), alerts,
+  customer app, staff app, SMS (provider not chosen yet), customer self-pay bKash.
 Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 
@@ -388,6 +390,37 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   `FilterBar` bottom-sheet (low priority); Storybook (P2, lowest priority). These three are now
   the only remaining items on the frontend NOT-built-yet list; backend Phase 1 is complete except
   "verify on real hardware/sandbox" (needs real external MikroTik/FreeRADIUS/bKash services).
+
+- MAC-mismatch flagging (Phase 2, PRD §5.2 "MAC ম্যাচিং", user picked this over self-pay/OLT).
+  New `integrations/radius/accounting.py` (`recent_sessions()`: raw SQL on the `radius` alias's
+  `radacct` — open sessions + started/stopped in the last hour, newest 5000; returns
+  `AccountingSession` dataclasses). Added standard `callingstationid`, `acctterminatecause`,
+  `acctupdatetime` columns + start/open indexes to `docker/radius-init/.../radius-schema.sql`
+  (init script only runs on a fresh volume — an existing radius DB needs those columns ALTERed in).
+  New model `monitoring.RadiusSession` (PRD §10 `monitoring_radius_session`; migration
+  `monitoring/0001_initial`; unique(acct_session_id, nas_ip), index(connection, -started_at),
+  `mac_mismatch` bool). `monitoring.services.sync_radius_sessions(sessions)` upserts sessions for
+  known `pppoe_username`s, normalises the Calling-Station-Id MAC, flags a session when the
+  connection has ≥1 active registered MAC and the seen MAC isn't one of them, bumps
+  `ConnectionMac.last_seen` on a match, and writes one `core.AuditLog` (`mac_mismatch`, entity
+  connection) only the first time a session is flagged. Deliberately never auto-binds an unseen
+  MAC (a clone would register itself) and never flags connections with no registered MAC.
+  `monitoring.tasks.sync_radius_sessions_task` (beat every 5 min, no-op unless `radius` in
+  `NETWORK_PROVISIONERS`). API `GET /api/v1/monitoring/sessions/?connection=&mac_mismatch=true`
+  (list-only, roles admin/noc/support). Read-only admin. Frontend: `pages/monitoring/
+  {sessionColumns,MacMismatchListPage}` (`/monitoring/mac-mismatches`, sidebar "MAC মিসম্যাচ",
+  new `alert` icon), `pages/connections/SessionsSection` on the connection detail page (gated
+  admin/noc/support since billing can open that page but not the sessions API), new `BytesText`
+  in `format.tsx`, badge statuses `online/offline/mac_mismatch/mac_ok`. Tests: 70 passing (5 new in
+  `apps/monitoring/tests/test_mac_mismatch.py`). Ruff/black/migrations/OpenAPI clean. Verified
+  end-to-end with Playwright (seeded one matching + one mismatching session via the service):
+  mismatch page lists only the flagged session, connection detail shows both with correct badges,
+  no console errors beyond the favicon 404. `recent_sessions()` SQL itself is unverified against a
+  live FreeRADIUS Postgres (none in this sandbox).
+- Next suggested (Phase 2): device health/alerts (`monitoring_device_status_log`, `monitoring_alert`
+  — needs a notification channel; SMS provider still not chosen), customer bKash self-pay, SNMP/OLT
+  adapter skeleton (mock-tested only here). Optional: mark a mismatch as reviewed / bind the seen
+  MAC from the UI (needs a product decision on who may bind).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.

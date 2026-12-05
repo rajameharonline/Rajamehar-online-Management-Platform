@@ -161,6 +161,10 @@ CELERY_BEAT_SCHEDULE["verify-pending-bkash"] = {
     "task": "apps.payments.tasks.verify_pending_bkash",
     "schedule": crontab(minute="*/5"),
 }
+CELERY_BEAT_SCHEDULE["sync-radius-sessions"] = {
+    "task": "apps.monitoring.tasks.sync_radius_sessions_task",
+    "schedule": crontab(minute="*/5"),
+}
 CELERY_TIMEZONE = TIME_ZONE
 
 # Network provisioning (PRD §5)

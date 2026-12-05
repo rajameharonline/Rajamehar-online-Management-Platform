@@ -19,6 +19,7 @@ const PATHS: Record<string, string> = {
   package: 'M21 8 12 3 3 8l9 5 9-5ZM3 8v9l9 5 9-5V8M12 13v9',
   server: 'M4 4h16v6H4V4Zm0 10h16v6H4v-6Zm3 3h.01M7 7h.01',
   key: 'M15 7a3 3 0 1 1-3 3M3 21l6.5-6.5M9 15l-2-2',
+  alert: 'M12 3 2 20h20L12 3Zm0 6v5m0 3h.01',
   shield: 'M12 2 4 5v6c0 5 3.5 8.5 8 9 4.5-.5 8-4 8-9V5l-8-3Z',
 };
 

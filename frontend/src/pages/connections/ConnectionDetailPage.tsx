@@ -7,6 +7,7 @@ import { ErrorState, Skeleton } from '../../components/ui/States';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { useToast } from '../../components/ui/Toast';
 import ConnectionActionBar from './ConnectionActionBar';
+import SessionsSection from './SessionsSection';
 import { useConnection, useConnectionAction } from './useConnection';
 
 export default function ConnectionDetailPage() {
@@ -65,6 +66,9 @@ export default function ConnectionDetailPage() {
         ))}
         {connection.macs.length === 0 && <p className="text-sm text-navy/50">কোনো MAC নেই</p>}
       </ul>
+      <PermissionGate roles={['admin', 'noc', 'support']}>
+        <SessionsSection connectionId={connection.id} />
+      </PermissionGate>
     </div>
   );
 }

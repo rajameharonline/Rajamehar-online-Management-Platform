@@ -54,14 +54,19 @@ CREATE TABLE radacct (
     username VARCHAR(64) NOT NULL DEFAULT '',
     nasipaddress INET NOT NULL,
     acctstarttime TIMESTAMP WITH TIME ZONE,
+    acctupdatetime TIMESTAMP WITH TIME ZONE,
     acctstoptime TIMESTAMP WITH TIME ZONE,
     acctsessiontime BIGINT,
     acctinputoctets BIGINT,
     acctoutputoctets BIGINT,
+    callingstationid VARCHAR(50) NOT NULL DEFAULT '',
+    acctterminatecause VARCHAR(32) NOT NULL DEFAULT '',
     framedipaddress INET
 );
 CREATE INDEX radacct_username ON radacct (username);
 CREATE INDEX radacct_nasipaddress ON radacct (nasipaddress);
+CREATE INDEX radacct_starttime ON radacct (acctstarttime);
+CREATE INDEX radacct_open ON radacct (acctstoptime) WHERE acctstoptime IS NULL;
 
 CREATE TABLE radpostauth (
     id BIGSERIAL PRIMARY KEY,

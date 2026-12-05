@@ -10,6 +10,17 @@ export function DateText({ value }: { value: string | null }) {
   return <span className="tabular-nums">{d.toLocaleDateString('bn-BD', { timeZone: 'Asia/Dhaka', year: 'numeric', month: 'short', day: 'numeric' })}</span>;
 }
 
+export function BytesText({ value }: { value: number }) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let n = value;
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i += 1;
+  }
+  return <span className="tabular-nums">{`${n.toFixed(i ? 1 : 0)} ${units[i]}`}</span>;
+}
+
 export function MacText({ value }: { value: string }) {
   return <span className="font-mono text-xs">{value}</span>;
 }

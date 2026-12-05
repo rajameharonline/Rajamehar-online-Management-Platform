@@ -36,6 +36,10 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   surveyed: { label: 'জরিপ হয়েছে', tone: 'warning' },
   converted: { label: 'রূপান্তরিত', tone: 'success' },
   rejected: { label: 'প্রত্যাখ্যাত', tone: 'danger' },
+  online: { label: 'অনলাইন', tone: 'success' },
+  offline: { label: 'অফলাইন', tone: 'neutral' },
+  mac_mismatch: { label: 'MAC মিসম্যাচ', tone: 'danger' },
+  mac_ok: { label: 'MAC ঠিক আছে', tone: 'success' },
 };
 
 export default function StatusBadge({ status }: { status: string }) {

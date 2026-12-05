@@ -28,6 +28,11 @@ class ConnectionSerializer(serializers.ModelSerializer):
     pppoe_password = serializers.CharField(
         write_only=True, required=False, min_length=6, max_length=64
     )
+    # live status, annotated by monitoring.selectors.with_online_status (None on create/update)
+    online_status = serializers.CharField(read_only=True, default=None)
+    pppoe_status = serializers.CharField(read_only=True, default=None)
+    onu_status = serializers.CharField(read_only=True, default=None)
+    last_online_at = serializers.DateTimeField(read_only=True, default=None)
 
     class Meta:
         model = Connection
@@ -46,6 +51,10 @@ class ConnectionSerializer(serializers.ModelSerializer):
             "sync_status",
             "sync_error",
             "synced_at",
+            "online_status",
+            "pppoe_status",
+            "onu_status",
+            "last_online_at",
             "macs",
         ]
         # status changes only via actions; sync_* is written only by the device gateway

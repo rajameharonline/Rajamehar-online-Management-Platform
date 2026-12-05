@@ -135,6 +135,7 @@ Phase 2
 - [x] SNMP v3 (authNoPriv/authPriv) for OLT polling + real-UDP tests against an in-process agent
 - [ ] Verify V-SOL OIDs on a real V1600D4-L/D8 per firmware; CLI (SSH/Telnet) adapter fallback
 - [x] Downtime / SLA report (`/api/v1/monitoring/reports/downtime/`, `/reports/downtime`) — see §8
+- [x] Live per-connection online status (RADIUS session + ONU fallback) on connection list/detail
 - [ ] customer app, staff app, SMS (provider not chosen yet).
 - [x] Customer self-pay bKash via per-invoice pay link (`/pay/:token`) — see §8
 Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
@@ -648,6 +649,23 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: real OLT snmpwalk to fix `profiles.py` (the probe/transport path is now
   verified); per-connection online history; SMS adapter (needs provider); CLI adapter.
 
+- Live online status per connection (no hardware needed; groundwork for per-connection downtime).
+  `RadiusSession.last_update_at` (migration `monitoring/0006`) filled from radacct `acctupdatetime`
+  (`AccountingSession.updated_at`). `monitoring.selectors.with_online_status(qs)` annotates a
+  Connection queryset in SQL (no N+1): `pppoe_status` from the newest session (stopped → offline;
+  open and last stop/update/start within `RADIUS_SESSION_STALE_MINUTES` (15) → online; older or
+  none → unknown — a NAS that stops sending interim updates never shows a stale "online");
+  `onu_status` from bound ONUs ("" if none); `online_status` = PPPoE if known, else ONU, else
+  unknown; `last_online_at`. `ConnectionViewSet` uses it + `?online=online|offline|unknown`;
+  serializer exposes all four read-only. Frontend: সব/অনলাইন/অফলাইন/অজানা tabs + "লাইভ" badge column
+  on `ConnectionsListPage`, "লাইভ" badge + "PPPoE: … · ONU: …" + "শেষ দেখা" on
+  `ConnectionDetailPage`. Tests: 100 passing (2 new in `apps/monitoring/tests/test_online_status.py`).
+  Ruff/black/migrations/OpenAPI clean. Verified with Playwright (seeded open/stopped sessions + an
+  offline bound ONU): tabs filter correctly, detail shows offline + last seen, 390px cards; no
+  console errors.
+- Next suggested: per-connection downtime history (status transitions log) for single-customer
+  SLA; V-SOL OIDs on a real OLT; SMS adapter (needs provider).
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -678,7 +696,7 @@ with convert-to-customer action), `/plans` (list, new/create form, detail with p
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
 activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login), `/network/onus` (list,
-detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report).
+detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status.
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).

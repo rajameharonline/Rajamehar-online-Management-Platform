@@ -14,6 +14,7 @@ from apps.connections.serializers import (
 )
 from apps.connections.services import change_status
 from apps.core.services import audit
+from apps.monitoring.selectors import with_online_status
 from common.audit_mixin import AuditedMixin
 from common.permissions import ADMIN, BILLING, NOC, SUPPORT, HasRole
 
@@ -33,8 +34,12 @@ class ConnectionViewSet(AuditedMixin, viewsets.ModelViewSet):
     entity = "connection"
 
     def get_queryset(self):
-        qs = Connection.objects.select_related("customer").prefetch_related("macs").order_by("id")
+        qs = with_online_status(
+            Connection.objects.select_related("customer").prefetch_related("macs").order_by("id")
+        )
         p = self.request.query_params
+        if p.get("online") in ("online", "offline", "unknown"):
+            qs = qs.filter(online_status=p["online"])
         if p.get("status"):
             qs = qs.filter(status=p["status"])
         if p.get("customer"):

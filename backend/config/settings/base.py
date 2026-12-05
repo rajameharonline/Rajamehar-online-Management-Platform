@@ -179,6 +179,9 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "noc@localhost")
 DEVICE_HEALTH_INTERVAL_SECONDS = int(env("DEVICE_HEALTH_INTERVAL_SECONDS", "30"))
 DEVICE_DOWN_AFTER_FAILURES = int(env("DEVICE_DOWN_AFTER_FAILURES", "2"))
 DEVICE_HEALTH_PROBE = "integrations.health.tcp_probe"
+# An open RADIUS session with no Interim-Update/start for this long counts as "unknown", not
+# online (lost Stop packet). Keep it above the NAS interim interval (typically 5 min).
+RADIUS_SESSION_STALE_MINUTES = int(env("RADIUS_SESSION_STALE_MINUTES", "15"))
 # OLT/ONU polling (PRD §5.2). SNMP v2c community comes from the device's credential ref.
 OLT_POLL_INTERVAL_SECONDS = int(env("OLT_POLL_INTERVAL_SECONDS", "300"))
 OLT_SNMP_PORT = int(env("OLT_SNMP_PORT", "161"))

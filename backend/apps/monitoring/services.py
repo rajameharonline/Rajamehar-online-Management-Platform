@@ -66,6 +66,7 @@ def sync_radius_sessions(sessions: Iterable[AccountingSession]) -> dict:
                 "bytes_in": s.bytes_in,
                 "bytes_out": s.bytes_out,
                 "terminate_cause": s.terminate_cause,
+                "last_update_at": s.updated_at,
                 "mac_mismatch": mismatch,
             },
         )

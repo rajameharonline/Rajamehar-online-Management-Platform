@@ -21,6 +21,7 @@ class AccountingSession:
     bytes_in: int
     bytes_out: int
     terminate_cause: str
+    updated_at: datetime | None = None  # last Interim-Update (acctupdatetime)
 
 
 def recent_sessions(window: timedelta = timedelta(hours=1), limit: int = 5000):
@@ -31,7 +32,7 @@ def recent_sessions(window: timedelta = timedelta(hours=1), limit: int = 5000):
         cur.execute(
             "SELECT acctsessionid, username, host(nasipaddress), host(framedipaddress), "
             "callingstationid, acctstarttime, acctstoptime, COALESCE(acctinputoctets, 0), "
-            "COALESCE(acctoutputoctets, 0), acctterminatecause FROM radacct "
+            "COALESCE(acctoutputoctets, 0), acctterminatecause, acctupdatetime FROM radacct "
             "WHERE acctstoptime IS NULL OR acctstarttime >= %s OR acctstoptime >= %s "
             "ORDER BY radacctid DESC LIMIT %s",
             [since, since, limit],
@@ -49,6 +50,7 @@ def recent_sessions(window: timedelta = timedelta(hours=1), limit: int = 5000):
             bytes_in=int(r[7]),
             bytes_out=int(r[8]),
             terminate_cause=r[9] or "",
+            updated_at=r[10],
         )
         for r in rows
     ]

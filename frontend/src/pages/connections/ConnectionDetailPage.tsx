@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom';
 
 import PageHeader from '../../components/layout/PageHeader';
-import { MacText } from '../../components/ui/format';
+import { DateText, MacText } from '../../components/ui/format';
 import PermissionGate from '../../components/ui/PermissionGate';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import StatusBadge from '../../components/ui/StatusBadge';
@@ -9,6 +9,8 @@ import { useToast } from '../../components/ui/Toast';
 import ConnectionActionBar from './ConnectionActionBar';
 import SessionsSection from './SessionsSection';
 import { useConnection, useConnectionAction } from './useConnection';
+
+const LIVE: Record<string, string> = { online: 'অনলাইন', offline: 'অফলাইন', unknown: 'অজানা' };
 
 export default function ConnectionDetailPage() {
   const { id = '' } = useParams();
@@ -54,6 +56,18 @@ export default function ConnectionDetailPage() {
         <div>
           <div className="text-xs text-navy/50">ডিভাইস সিঙ্ক</div>
           <StatusBadge status={connection.sync_status} />
+        </div>
+        <div>
+          <div className="text-xs text-navy/50">লাইভ</div>
+          <StatusBadge status={connection.online_status ?? 'unknown'} />
+          <span className="ml-2 text-xs text-navy/50">
+            PPPoE: {LIVE[connection.pppoe_status ?? 'unknown']}
+            {connection.onu_status ? ` · ONU: ${LIVE[connection.onu_status]}` : ''}
+          </span>
+        </div>
+        <div>
+          <div className="text-xs text-navy/50">শেষ দেখা</div>
+          <DateText value={connection.last_online_at} />
         </div>
       </div>
       <h2 className="mb-2 text-sm font-semibold text-navy">MAC</h2>

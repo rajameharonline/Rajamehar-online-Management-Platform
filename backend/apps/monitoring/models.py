@@ -153,6 +153,8 @@ class RadiusSession(TimeStampedModel):
     bytes_in = models.BigIntegerField(default=0)
     bytes_out = models.BigIntegerField(default=0)
     terminate_cause = models.CharField(max_length=32, blank=True)
+    # NAS Interim-Update time: an open session without recent updates lost its Stop packet
+    last_update_at = models.DateTimeField(null=True, blank=True)
     mac_mismatch = models.BooleanField(default=False)
 
     class Meta:

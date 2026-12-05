@@ -75,6 +75,11 @@ export interface Connection {
   sync_status: 'pending' | 'synced' | 'failed';
   sync_error: string;
   synced_at: string | null;
+  /** live status (null right after create/update) — see monitoring.selectors.with_online_status */
+  online_status: 'online' | 'offline' | 'unknown' | null;
+  pppoe_status: 'online' | 'offline' | 'unknown' | null;
+  onu_status: '' | 'online' | 'offline' | 'unknown' | null;
+  last_online_at: string | null;
   macs: ConnectionMac[];
 }
 

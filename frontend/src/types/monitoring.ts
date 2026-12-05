@@ -54,6 +54,8 @@ export interface DowntimeReport {
     outage_minutes: number;
     affected_connections: number;
     connection_downtime_minutes: number;
+    offline_connections: number;
+    offline_minutes: number;
   };
   ports: {
     device: string;
@@ -72,5 +74,22 @@ export interface DowntimeReport {
     downtime_minutes: number;
     availability_pct: number;
   }[];
+  offline: OfflineRow[];
   tickets: { total: number; met: number; breached: number; pending: number; no_sla: number; met_pct: number | null };
+}
+
+/** Per-connection offline time from live-status transitions (any cause). */
+export interface OfflineRow {
+  connection: string;
+  pppoe_username: string | null;
+  customer_name: string;
+  drops: number;
+  downtime_minutes: number;
+  availability_pct: number;
+}
+
+export interface StatusLogEntry {
+  id: number;
+  status: 'online' | 'offline' | 'unknown';
+  changed_at: string;
 }

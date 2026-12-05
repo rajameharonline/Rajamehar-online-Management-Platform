@@ -136,6 +136,7 @@ Phase 2
 - [ ] Verify V-SOL OIDs on a real V1600D4-L/D8 per firmware; CLI (SSH/Telnet) adapter fallback
 - [x] Downtime / SLA report (`/api/v1/monitoring/reports/downtime/`, `/reports/downtime`) — see §8
 - [x] Live per-connection online status (RADIUS session + ONU fallback) on connection list/detail
+- [x] Per-connection status history + single-customer offline time in the SLA report
 - [ ] customer app, staff app, SMS (provider not chosen yet).
 - [x] Customer self-pay bKash via per-invoice pay link (`/pay/:token`) — see §8
 Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
@@ -666,6 +667,27 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: per-connection downtime history (status transitions log) for single-customer
   SLA; V-SOL OIDs on a real OLT; SMS adapter (needs provider).
 
+- Per-connection status history + single-customer downtime. New `monitoring.ConnectionStatusLog`
+  (AppendOnly, migration `monitoring/0007`; connection PROTECT, status online/offline/unknown,
+  changed_at; transitions only). `apps/monitoring/live.py` `record_connection_status()` snapshots
+  `with_online_status` for **active** connections and bulk-inserts only changes (going offline uses
+  the session stop time, bounded to stay ordered; first-ever `unknown` is not logged); connections
+  that leave `active` get one closing `unknown` row — suspension/disconnection is never counted as
+  downtime. Beat `record_connection_status_task` at minute 2-59/5 (2 min after the RADIUS sync).
+  Report: `downtime_report` gained `offline` (per connection: offline minutes clipped to the
+  period, availability, `drops` = offline transitions inside the period; state at period start
+  taken from the last earlier transition; `unknown` time not counted) + summary
+  `offline_connections`/`offline_minutes`. API `GET /api/v1/monitoring/status-history/
+  ?connection=` (admin/noc/support). Read-only admin. Frontend: `pages/reports/
+  OfflineConnectionsTable` on the SLA report, `pages/connections/StatusHistorySection` on connection
+  detail (duration of each state), new `DateTimeText` in format.tsx; types `OfflineRow`,
+  `StatusLogEntry`. Tests: 102 passing (2 new in `apps/monitoring/tests/test_status_history.py`).
+  Ruff/black/migrations/OpenAPI clean. Verified with Playwright (history seeded + real recorder run):
+  detail shows 4 transitions with durations, report shows karim 2 h 21 m / 98.008% / 2 drops; no
+  console errors. CSV download still only covers the PON-outage connection table.
+- Next suggested: V-SOL OIDs on a real OLT (needs snmpwalk); SMS adapter (needs provider); CLI
+  adapter; mobile apps (Phase 2); frontend leftovers (i18n file, FilterBar sheet, Storybook).
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -696,7 +718,7 @@ with convert-to-customer action), `/plans` (list, new/create form, detail with p
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
 activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login), `/network/onus` (list,
-detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status.
+detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history.
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).

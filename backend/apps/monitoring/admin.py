@@ -2,6 +2,7 @@ from django.contrib import admin
 
 from apps.monitoring.models import (
     Alert,
+    ConnectionStatusLog,
     DeviceHealth,
     DeviceStatusLog,
     Incident,
@@ -53,3 +54,10 @@ class IncidentConnectionInline(ReadOnlyAdminMixin, admin.TabularInline):
 class IncidentAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     list_display = ["device", "olt_port", "started_at", "ended_at", "affected_count"]
     inlines = [IncidentConnectionInline]
+
+
+@admin.register(ConnectionStatusLog)
+class ConnectionStatusLogAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ["connection", "status", "changed_at"]
+    list_filter = ["status"]
+    search_fields = ["connection__pppoe_username"]

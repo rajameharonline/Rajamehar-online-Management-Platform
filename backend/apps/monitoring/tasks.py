@@ -42,3 +42,11 @@ def poll_olt_task(device_id: int) -> dict:
 
     device = Device.objects.filter(pk=device_id, deleted_at__isnull=True).first()
     return poll_olt(device) if device else {"ok": False, "error": "gone"}
+
+
+@shared_task
+def record_connection_status_task() -> dict:
+    """Every 5 min, 2 min after the RADIUS sync, so it sees fresh sessions."""
+    from apps.monitoring.live import record_connection_status
+
+    return record_connection_status()

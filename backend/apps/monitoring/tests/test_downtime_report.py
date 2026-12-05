@@ -76,6 +76,8 @@ def test_downtime_clipped_to_period_per_port_and_connection(data):
         "outage_minutes": 150.0,
         "affected_connections": 3,
         "connection_downtime_minutes": 210.0,
+        "offline_connections": 0,
+        "offline_minutes": 0,
     }
     ports = {p["port_no"]: p for p in r["ports"]}
     assert (ports[1]["incidents"], ports[1]["downtime_minutes"]) == (2, 90.0)

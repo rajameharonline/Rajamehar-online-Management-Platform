@@ -17,7 +17,13 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.crm.models import Ticket
-from apps.monitoring.models import Alert, Incident, IncidentConnection, RadiusSession
+from apps.monitoring.models import (
+    Alert,
+    ConnectionStatusLog,
+    Incident,
+    IncidentConnection,
+    RadiusSession,
+)
 
 
 def sessions_queryset(params):
@@ -114,3 +120,10 @@ def with_online_status(qs):
             )
         )
     )
+
+
+def status_history_queryset(params):
+    qs = ConnectionStatusLog.objects.order_by("-changed_at", "-id")
+    if params.get("connection"):
+        qs = qs.filter(connection__public_id=params["connection"])
+    return qs

@@ -6,9 +6,15 @@ from rest_framework.views import APIView
 
 from apps.core.services import audit
 from apps.monitoring.reports import downtime_report
-from apps.monitoring.selectors import alerts_queryset, incidents_queryset, sessions_queryset
+from apps.monitoring.selectors import (
+    alerts_queryset,
+    incidents_queryset,
+    sessions_queryset,
+    status_history_queryset,
+)
 from apps.monitoring.serializers import (
     AlertSerializer,
+    ConnectionStatusLogSerializer,
     DowntimeQuerySerializer,
     DowntimeReportSerializer,
     IncidentSerializer,
@@ -27,6 +33,17 @@ class RadiusSessionViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 
     def get_queryset(self):
         return sessions_queryset(self.request.query_params)
+
+
+class ConnectionStatusLogViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
+    """Live-status transitions (online/offline/unknown). Filter: `?connection=<public_id>`."""
+
+    serializer_class = ConnectionStatusLogSerializer
+    permission_classes = [HasRole]
+    allowed_roles = [ADMIN, NOC, SUPPORT]
+
+    def get_queryset(self):
+        return status_history_queryset(self.request.query_params)
 
 
 class AlertViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):

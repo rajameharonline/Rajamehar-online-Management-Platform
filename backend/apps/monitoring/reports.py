@@ -4,16 +4,21 @@ Downtime comes from PON outage incidents (`monitoring.Incident`), each clipped t
 an ongoing incident counts until now. A connection's downtime is the time of the incidents it
 was recorded in. Ports can't have overlapping incidents (one open per port), so summing per port
 is exact. Single-customer faults are not outages and are not counted here — they show up in the
-ticket SLA part instead. Computed in Python: incidents per month are few."""
+ticket SLA part instead. Computed in Python: incidents per month are few.
+
+`offline` is the other view: per-connection offline time from `ConnectionStatusLog` (live-status
+transitions), whatever the cause — a single customer's fault as well as a PON outage. `unknown`
+time (no data, or connection not active) is not counted as down."""
 
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django.utils import timezone
 
+from apps.connections.models import Connection
 from apps.crm.models import Ticket
-from apps.monitoring.models import Incident, IncidentConnection
+from apps.monitoring.models import ConnectionStatusLog, Incident, IncidentConnection
 
 MAX_DAYS = 366
 TOP_CONNECTIONS = 50
@@ -102,6 +107,7 @@ def downtime_report(start: date, end: date) -> dict:
         )
     conn_rows.sort(key=lambda r: (-r["downtime_minutes"], r["pppoe_username"] or ""))
     customer_minutes = sum(r["downtime_minutes"] for r in conn_rows)
+    offline_rows = _connection_offline(lo, hi_eff, now, period)
 
     return {
         "from": start,
@@ -113,11 +119,62 @@ def downtime_report(start: date, end: date) -> dict:
             "outage_minutes": _minutes(sum(dur.values(), timedelta(0))),
             "affected_connections": len(conn_rows),
             "connection_downtime_minutes": round(customer_minutes, 1),
+            "offline_connections": len(offline_rows),
+            "offline_minutes": round(sum(r["downtime_minutes"] for r in offline_rows), 1),
         },
         "ports": port_rows,
         "connections": conn_rows[:TOP_CONNECTIONS],
+        "offline": offline_rows[:TOP_CONNECTIONS],
         "tickets": _ticket_sla(lo, hi, now),
     }
+
+
+def _connection_offline(lo, hi, now, period) -> list[dict]:
+    """Offline intervals per connection, clipped to [lo, hi). The state at `lo` comes from each
+    connection's last transition before it; an interval still open runs until `hi`."""
+    Log = ConnectionStatusLog
+    before = Connection.objects.annotate(
+        _prev=Subquery(
+            Log.objects.filter(connection=OuterRef("pk"), changed_at__lt=lo)
+            .order_by("-changed_at", "-id")
+            .values("id")[:1]
+        )
+    ).filter(_prev__isnull=False)
+    logs = (
+        Log.objects.filter(
+            Q(pk__in=before.values("_prev")) | Q(changed_at__gte=lo, changed_at__lt=hi)
+        )
+        .order_by("connection_id", "changed_at", "id")
+        .values_list("connection_id", "status", "changed_at")
+    )
+    per_conn = defaultdict(list)
+    for cid, status, at in logs:
+        per_conn[cid].append((status, at))
+    stats = {}
+    for cid, events in per_conn.items():
+        down, drops = timedelta(0), 0
+        for n, (status, at) in enumerate(events):
+            if status != Log.Status.OFFLINE:
+                continue
+            end = events[n + 1][1] if n + 1 < len(events) else hi
+            down += max(timedelta(0), min(end, hi) - max(at, lo))
+            drops += at >= lo
+        if down:
+            stats[cid] = (down, drops)
+    conns = Connection.objects.filter(pk__in=stats).select_related("customer")
+    rows = [
+        {
+            "connection": str(c.public_id),
+            "pppoe_username": c.pppoe_username,
+            "customer_name": c.customer.name,
+            "drops": stats[c.pk][1],
+            "downtime_minutes": _minutes(stats[c.pk][0]),
+            "availability_pct": _availability(stats[c.pk][0], period),
+        }
+        for c in conns
+    ]
+    rows.sort(key=lambda r: (-r["downtime_minutes"], r["pppoe_username"] or ""))
+    return rows
 
 
 def _ticket_sla(lo, hi, now) -> dict:

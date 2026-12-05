@@ -10,6 +10,12 @@ export function DateText({ value }: { value: string | null }) {
   return <span className="tabular-nums">{d.toLocaleDateString('bn-BD', { timeZone: 'Asia/Dhaka', year: 'numeric', month: 'short', day: 'numeric' })}</span>;
 }
 
+export function DateTimeText({ value }: { value: string | null }) {
+  if (!value) return <span className="text-text-muted">—</span>;
+  const opts = { timeZone: 'Asia/Dhaka', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' } as const;
+  return <span className="tabular-nums">{new Date(value).toLocaleString('bn-BD', opts)}</span>;
+}
+
 export function BytesText({ value }: { value: number }) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let n = value;

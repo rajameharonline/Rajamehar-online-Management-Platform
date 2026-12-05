@@ -1,6 +1,12 @@
 from rest_framework import serializers
 
-from apps.monitoring.models import Alert, Incident, IncidentConnection, RadiusSession
+from apps.monitoring.models import (
+    Alert,
+    ConnectionStatusLog,
+    Incident,
+    IncidentConnection,
+    RadiusSession,
+)
 
 
 class RadiusSessionSerializer(serializers.ModelSerializer):
@@ -146,12 +152,23 @@ class _ConnectionDowntimeSerializer(serializers.Serializer):
     availability_pct = serializers.FloatField()
 
 
+class _ConnectionOfflineSerializer(serializers.Serializer):
+    connection = serializers.UUIDField()
+    pppoe_username = serializers.CharField(allow_null=True)
+    customer_name = serializers.CharField()
+    drops = serializers.IntegerField()
+    downtime_minutes = serializers.FloatField()
+    availability_pct = serializers.FloatField()
+
+
 class _DowntimeSummarySerializer(serializers.Serializer):
     incidents = serializers.IntegerField()
     ongoing = serializers.IntegerField()
     outage_minutes = serializers.FloatField()
     affected_connections = serializers.IntegerField()
     connection_downtime_minutes = serializers.FloatField()
+    offline_connections = serializers.IntegerField()
+    offline_minutes = serializers.FloatField()
 
 
 class _TicketSlaSerializer(serializers.Serializer):
@@ -170,4 +187,11 @@ class DowntimeReportSerializer(serializers.Serializer):
     summary = _DowntimeSummarySerializer()
     ports = _PortDowntimeSerializer(many=True)
     connections = _ConnectionDowntimeSerializer(many=True)
+    offline = _ConnectionOfflineSerializer(many=True)
     tickets = _TicketSlaSerializer()
+
+
+class ConnectionStatusLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ConnectionStatusLog
+        fields = ["id", "status", "changed_at"]

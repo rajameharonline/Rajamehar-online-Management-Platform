@@ -201,6 +201,10 @@ CELERY_BEAT_SCHEDULE["sync-radius-sessions"] = {
     "task": "apps.monitoring.tasks.sync_radius_sessions_task",
     "schedule": crontab(minute="*/5"),
 }
+CELERY_BEAT_SCHEDULE["record-connection-status"] = {
+    "task": "apps.monitoring.tasks.record_connection_status_task",
+    "schedule": crontab(minute="2-59/5"),
+}
 CELERY_BEAT_SCHEDULE["poll-olts"] = {
     "task": "apps.monitoring.tasks.poll_olts_task",
     "schedule": timedelta(seconds=OLT_POLL_INTERVAL_SECONDS),

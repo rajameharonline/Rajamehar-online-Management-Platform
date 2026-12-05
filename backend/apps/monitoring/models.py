@@ -165,3 +165,26 @@ class RadiusSession(TimeStampedModel):
             models.Index(fields=["connection", "-started_at"]),
             models.Index(fields=["mac_mismatch", "-started_at"]),
         ]
+
+
+class ConnectionStatusLog(AppendOnlyModel):
+    """Live-status transitions per connection (online/offline/unknown), written by
+    `services.record_connection_status`. Only changes are stored. The basis for measuring a single
+    customer's downtime (offline intervals), which PON incidents alone can't show."""
+
+    class Status(models.TextChoices):
+        ONLINE = "online"
+        OFFLINE = "offline"
+        UNKNOWN = "unknown"
+
+    connection = models.ForeignKey(
+        "connections.Connection", on_delete=models.PROTECT, related_name="status_log"
+    )
+    status = models.CharField(max_length=8, choices=Status.choices)
+    changed_at = models.DateTimeField()
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["connection", "-changed_at"]),
+            models.Index(fields=["changed_at"]),
+        ]

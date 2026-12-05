@@ -8,6 +8,7 @@ import StatusBadge from '../../components/ui/StatusBadge';
 import { useToast } from '../../components/ui/Toast';
 import ConnectionActionBar from './ConnectionActionBar';
 import SessionsSection from './SessionsSection';
+import StatusHistorySection from './StatusHistorySection';
 import { useConnection, useConnectionAction } from './useConnection';
 
 const LIVE: Record<string, string> = { online: 'অনলাইন', offline: 'অফলাইন', unknown: 'অজানা' };
@@ -81,6 +82,7 @@ export default function ConnectionDetailPage() {
         {connection.macs.length === 0 && <p className="text-sm text-navy/50">কোনো MAC নেই</p>}
       </ul>
       <PermissionGate roles={['admin', 'noc', 'support']}>
+        <StatusHistorySection connectionId={connection.id} />
         <SessionsSection connectionId={connection.id} />
       </PermissionGate>
     </div>

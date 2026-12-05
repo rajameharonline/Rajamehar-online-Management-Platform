@@ -7,6 +7,7 @@ import Button from '../../components/ui/Button';
 import { FormField, TextInput } from '../../components/ui/FormField';
 import StatCard from '../../components/ui/StatCard';
 import { ErrorState, Skeleton } from '../../components/ui/States';
+import OfflineConnectionsTable from './OfflineConnectionsTable';
 import { connectionsCsv, formatMinutes, useDowntimeReport } from './useDowntimeReport';
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -110,6 +111,7 @@ export default function DowntimeReportPage() {
             rowKey={(c) => c.connection}
             emptyMessage="কোনো সংযোগ প্রভাবিত হয়নি"
           />
+          <OfflineConnectionsTable rows={r.offline} />
         </>
       )}
     </div>

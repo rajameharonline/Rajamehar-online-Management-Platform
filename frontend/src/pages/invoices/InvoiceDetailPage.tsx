@@ -5,6 +5,7 @@ import DataTable from '../../components/table/DataTable';
 import { DateText, Money } from '../../components/ui/format';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import StatusBadge from '../../components/ui/StatusBadge';
+import AdjustmentsSection from './AdjustmentsSection';
 import { useInvoice } from './useInvoice';
 
 export default function InvoiceDetailPage() {
@@ -65,6 +66,7 @@ export default function InvoiceDetailPage() {
         rowKey={(r) => r.description}
         emptyMessage="কোনো লাইন আইটেম নেই"
       />
+      <AdjustmentsSection invoiceId={invoice.id} />
     </div>
   );
 }

@@ -111,7 +111,7 @@ Phase 1 – MVP
 - [x] Network device + credential-ref REST API (`/api/v1/network/devices|credentials/`)
 - [x] Staff user management API (`/api/v1/accounts/staff|roles|me/`) + JWT login test
 - [x] Basic CRM tickets + leads (crm_ticket, crm_ticket_event, SLA policy, crm_lead) — PRD §4.3, §10.5
-- [ ] Billing adjustments (discount/late fee/credit note with approval) — PRD §10.4
+- [x] Billing adjustments (discount/late fee/credit note with approval) — PRD §10.4
 - [x] Audit log for all staff writes (customers, plans, connections, payments/bKash,
   devices, credentials, staff, device sync) via `common.audit_mixin.AuditedMixin`
 - [x] Web UI started: login, dashboard, customers (list/detail/form), connections
@@ -297,6 +297,35 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   errors beyond the pre-existing favicon 404.
 - Next suggested: Bengali i18n centralization; Storybook (P2); icon-rail sidebar (needs a nav icon
   set); `FilterBar` bottom sheet (low priority, current flex-wrap already works).
+- Billing adjustments (PRD §10.4, roadmap §7 item ticked). New `billing.Adjustment` model
+  (migration `0002_adjustment`): `customer`/`invoice` FK (PROTECT), `kind`
+  (discount/credit_note/late_fee/waiver), `amount`, `reason`, `created_by`, nullable
+  `approved_by`/`approved_at`. Not an `AppendOnlyModel` itself (only `approved_by`/`approved_at`
+  are ever set, once, via the `approve` action) — the `LedgerEntry` it eventually posts is the
+  append-only record. `billing.services.create_adjustment` just inserts the row (no balance
+  effect yet); `approve_adjustment` (atomic, `select_for_update`) sets the approval fields and
+  posts one `LedgerEntry` — credit for discount/credit_note/waiver, debit for late_fee — using the
+  existing `post_ledger` helper, so `current_balance` picks it up immediately. `/api/v1/billing/
+  adjustments/` (`AdjustmentViewSet`, list/retrieve/create + `approve` action, no update/delete):
+  create needs role admin/billing, approve needs admin only; `approve` also 403s if the same user
+  created it (maker-checker) and 409s if already approved. Audited (`create`, `approve`). Admin
+  site: `AdjustmentAdmin`, add-disabled (created only via the API) and delete-disabled. New tests
+  in `apps/core/tests/test_api.py` (`test_adjustment_requires_approval_before_posting_to_ledger`,
+  `test_adjustment_late_fee_increases_balance`) — pitfall hit: the view's `approve` action first
+  wrote `adjustment = approve_adjustment(adjustment, ...)` as a bare call, so the stale pre-approval
+  object (the service re-fetches its own copy with `select_for_update` and mutates that, not the
+  caller's) got serialized back with `approved_by: null`; fixed by assigning the service's return
+  value. Frontend: new `types/billing.ts` (`Adjustment`, `AdjustmentKind`), `pages/invoices/
+  useAdjustments.ts` (list by invoice + create + approve mutations), `pages/invoices/
+  AdjustmentsSection.tsx` (list with per-row approve button gated to admin via `PermissionGate`,
+  "নতুন সমন্বয়" `Dialog` form gated to admin/billing) — mounted at the bottom of
+  `InvoiceDetailPage`. Tests: 65 passing. Ruff/black/migrations/OpenAPI all clean. Verified
+  end-to-end with Playwright: propose a discount → pending toast + row shows no approve button for
+  billing → admin approves → row shows "অনুমোদিত: admin (date)", no console errors beyond the
+  pre-existing favicon 404.
+- Next suggested: remaining §7 roadmap items — DB-level append-only protection (trigger/
+  permissions) for the ledger, docker-compose FreeRADIUS DB+schema, verify on real hardware/
+  sandboxes; or the frontend items above (Bengali i18n, icon-rail sidebar, Storybook).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.

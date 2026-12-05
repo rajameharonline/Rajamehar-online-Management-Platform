@@ -62,3 +62,30 @@ class LedgerEntry(AppendOnlyModel):
 
     class Meta:
         indexes = [models.Index(fields=["customer", "posted_at"])]
+
+
+class Adjustment(PublicIdModel, TimeStampedModel):
+    """Manual billing correction (PRD §10.4): a discount/credit_note/waiver credits the
+    customer's balance, a late_fee debits it. Posts to the ledger only once approved."""
+
+    class Kind(models.TextChoices):
+        DISCOUNT = "discount"
+        CREDIT_NOTE = "credit_note"
+        LATE_FEE = "late_fee"
+        WAIVER = "waiver"
+
+    CREDIT_KINDS = {Kind.DISCOUNT, Kind.CREDIT_NOTE, Kind.WAIVER}
+
+    customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT)
+    invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="adjustments")
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    reason = models.TextField()
+    created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    approved_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["customer", "created_at"])]

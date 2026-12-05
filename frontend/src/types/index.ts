@@ -121,3 +121,4 @@ export interface Payment {
 
 export * from './crm';
 export * from './admin';
+export * from './billing';

@@ -4,8 +4,9 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
-from apps.billing.models import Invoice, InvoiceLine, LedgerEntry
+from apps.billing.models import Adjustment, Invoice, InvoiceLine, LedgerEntry
 from apps.billing.selectors import current_balance
 from apps.connections.models import Connection
 from apps.plans.selectors import price_on
@@ -67,6 +68,43 @@ def generate_invoice(connection: Connection, month: date) -> tuple[Invoice, bool
         debit=invoice.total,
     )
     return invoice, True
+
+
+def create_adjustment(
+    invoice: Invoice, kind: str, amount: Decimal, reason: str, created_by
+) -> Adjustment:
+    """Propose a billing correction; it has no effect on the balance until `approve_adjustment`."""
+    if amount <= 0:
+        raise ValueError("Adjustment amount must be positive")
+    return Adjustment.objects.create(
+        customer=invoice.customer,
+        invoice=invoice,
+        kind=kind,
+        amount=amount,
+        reason=reason,
+        created_by=created_by,
+    )
+
+
+@transaction.atomic
+def approve_adjustment(adjustment: Adjustment, approved_by) -> Adjustment:
+    """Approval mandatory (PRD §10.4): only once approved does it post to the ledger."""
+    adjustment = Adjustment.objects.select_for_update().get(pk=adjustment.pk)
+    if adjustment.approved_by_id:
+        raise ValueError("Adjustment already approved")
+    adjustment.approved_by = approved_by
+    adjustment.approved_at = timezone.now()
+    adjustment.save(update_fields=["approved_by", "approved_at", "updated_at"])
+    is_credit = adjustment.kind in Adjustment.CREDIT_KINDS
+    post_ledger(
+        adjustment.customer,
+        LedgerEntry.Type.ADJUSTMENT,
+        "billing_adjustment",
+        adjustment.pk,
+        credit=adjustment.amount if is_credit else Decimal("0"),
+        debit=Decimal("0") if is_credit else adjustment.amount,
+    )
+    return adjustment
 
 
 def generate_monthly_invoices(month: date) -> int:

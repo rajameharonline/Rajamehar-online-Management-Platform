@@ -185,3 +185,44 @@ def test_audit_covers_customer_plan_connection_payment_writes():
     )
     assert pay.status_code == 201
     assert AuditLog.objects.filter(entity="payment", action="create").exists()
+
+
+def test_adjustment_requires_approval_before_posting_to_ledger(active_conn):
+    generate_monthly_invoices_task("2026-12-01")
+    billing = client_for("billing")
+    inv = billing.get("/api/v1/billing/invoices/").json()["results"][0]
+    body = {"invoice": inv["id"], "kind": "discount", "amount": "50", "reason": "loyalty"}
+    r = billing.post("/api/v1/billing/adjustments/", body, format="json")
+    assert r.status_code == 201
+    adj = r.json()
+    assert adj["approved_by"] is None
+    from apps.billing.selectors import current_balance
+
+    assert current_balance(active_conn.customer) == Decimal(inv["total"])  # not posted yet
+
+    # billing role cannot approve (admin-only), and cannot approve its own proposal
+    assert billing.post(f"/api/v1/billing/adjustments/{adj['id']}/approve/").status_code == 403
+
+    admin = client_for("admin")
+    r = admin.post(f"/api/v1/billing/adjustments/{adj['id']}/approve/")
+    assert r.status_code == 200
+    assert r.json()["approved_by"] == "u-admin"
+    assert current_balance(active_conn.customer) == Decimal(inv["total"]) - Decimal("50")
+
+    # already approved
+    assert admin.post(f"/api/v1/billing/adjustments/{adj['id']}/approve/").status_code == 409
+    from apps.core.models import AuditLog
+
+    assert AuditLog.objects.filter(entity="adjustment", action="approve").exists()
+
+
+def test_adjustment_late_fee_increases_balance(active_conn):
+    generate_monthly_invoices_task("2026-12-01")
+    billing = client_for("billing")
+    inv = billing.get("/api/v1/billing/invoices/").json()["results"][0]
+    body = {"invoice": inv["id"], "kind": "late_fee", "amount": "25", "reason": "overdue"}
+    adj = billing.post("/api/v1/billing/adjustments/", body, format="json").json()
+    client_for("admin").post(f"/api/v1/billing/adjustments/{adj['id']}/approve/")
+    from apps.billing.selectors import current_balance
+
+    assert current_balance(active_conn.customer) == Decimal(inv["total"]) + Decimal("25")

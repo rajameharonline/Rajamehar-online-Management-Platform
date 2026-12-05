@@ -11,7 +11,7 @@ import { KIND_LABEL, useIsFieldOnly, useWorkOrder } from './useWorkOrders';
 function Item({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs text-text-muted">{label}</dt>
+      <dt className="text-xs text-navy/50">{label}</dt>
       <dd className="text-sm text-navy">{children || '—'}</dd>
     </div>
   );

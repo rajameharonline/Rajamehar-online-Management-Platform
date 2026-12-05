@@ -2,7 +2,15 @@ from rest_framework import serializers
 
 from apps.accounts.models import User
 from apps.connections.models import Connection
-from apps.crm.models import Lead, SlaPolicy, Ticket, TicketCategory, TicketEvent, WorkOrder
+from apps.crm.models import (
+    CallLog,
+    Lead,
+    SlaPolicy,
+    Ticket,
+    TicketCategory,
+    TicketEvent,
+    WorkOrder,
+)
 from apps.customers.models import Customer
 
 
@@ -191,3 +199,38 @@ class TechnicianSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["username", "first_name", "last_name"]
+
+
+class CallLogSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    customer = serializers.SlugRelatedField(
+        slug_field="public_id", queryset=Customer.objects.filter(deleted_at__isnull=True)
+    )
+    customer_name = serializers.CharField(source="customer.name", read_only=True)
+    customer_phone = serializers.CharField(source="customer.phone", read_only=True)
+    created_by = serializers.CharField(source="created_by.username", read_only=True)
+
+    class Meta:
+        model = CallLog
+        fields = [
+            "id",
+            "customer",
+            "customer_name",
+            "customer_phone",
+            "direction",
+            "summary",
+            "follow_up_at",
+            "follow_up_done_at",
+            "created_by",
+            "created_at",
+        ]
+        read_only_fields = ["follow_up_done_at", "created_at"]
+
+
+class TimelineItemSerializer(serializers.Serializer):
+    at = serializers.DateTimeField()
+    kind = serializers.CharField()
+    title = serializers.CharField()
+    detail = serializers.CharField(allow_blank=True)
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
+    link = serializers.CharField(allow_blank=True)

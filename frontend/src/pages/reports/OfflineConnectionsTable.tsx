@@ -9,7 +9,7 @@ export default function OfflineConnectionsTable({ rows }: { rows: OfflineRow[] }
   return (
     <>
       <h2 className="mb-1 mt-6 text-sm font-semibold text-navy">সংযোগ অফলাইন সময় (সব কারণ)</h2>
-      <p className="mb-2 text-xs text-text-muted">
+      <p className="mb-2 text-xs text-navy/50">
         লাইভ স্ট্যাটাস ইতিহাস থেকে — একক গ্রাহকের সমস্যা ও PON আউটেজ দুটোই; অজানা সময় গণনা হয় না।
       </p>
       <DataTable

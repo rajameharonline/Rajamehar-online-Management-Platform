@@ -143,8 +143,8 @@ Phase 2
 Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
 - [x] Field service work orders (survey/install/repair, technician role, schedule) — see §8
 - [x] Accounting: expenses (void, never edit), daily cash closing, mini P&L + cash flow, dues aging
-- [ ] Resellers + commission (**PRD §15 open question — ask the user how commission works**),
-  client timeline, call log
+- [x] Client timeline + call log + follow-up reminders (PRD §4.3 P1)
+- [ ] Resellers + commission (**PRD §15 open question — ask the user how commission works**)
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 
 ## 8. Progress log (newest last; one entry per work session)
@@ -758,6 +758,29 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: resellers + commission (needs the user's commission rules), client timeline
   (bills, payments, tickets, work orders per customer), CSV export for finance reports.
 
+- Client timeline + call log + follow-ups (PRD §4.3 P1 "ক্লায়েন্ট টাইমলাইন (বিল, পেমেন্ট, টিকেট,
+  কল, SMS), কল লগ, ফলো-আপ রিমাইন্ডার"). New `crm.CallLog` (migration `crm/0004`; public_id,
+  customer PROTECT, direction inbound/outbound, summary, follow_up_at, follow_up_done_at,
+  created_by; never edited — only the follow-up is closed once). `apps/crm/timeline.py`
+  `customer_timeline(customer, before, limit=100)`: merges invoices, successful payments,
+  adjustments, ticket open/close, work orders, connection `StatusHistory`, calls and SENT
+  `notifications.Message` (channel + subject only, **never the body**), newest first; each source
+  capped at `limit` on its own (customer, time) index; paging by `before` (exclusive). API
+  (`apps/crm/call_views.py`, roles admin/billing/support like the customer API):
+  `GET /api/v1/crm/customers/<public_id>/timeline/?before=`; `/api/v1/crm/calls/` list/create
+  (`?customer=`, `?follow_up=due` = my open follow-ups due by end of today; follow-up time must be in
+  the future) + `done` (caller or admin only). Audited (`create`, `follow_up_done`). Read-only
+  admin. Frontend: `pages/customers/timeline/{CustomerTimelineTab (new "টাইমলাইন" tab, coloured
+  dots, links, "আরও দেখুন" infinite paging), LogCallDialog, FollowUpsWidget (dashboard, gated
+  admin/billing/support, hidden when empty), useTimeline}`; types `CallLog`, `TimelineItem`.
+  Also fixed undefined Tailwind class `text-text-muted` (no such colour; rendered unstyled) →
+  `text-navy/50` in `format.tsx` and recent pages. Tests: 109 passing (2 new in
+  `apps/crm/tests/test_timeline.py`). Ruff/black/migrations/OpenAPI clean. Verified with Playwright:
+  customer timeline shows connection activation → invoice → payment → ticket → work order → logged
+  call in order; follow-up appears on the dashboard and disappears after "সম্পন্ন"; no console errors.
+- Next suggested: resellers + commission (needs the user's rules), finance CSV export; still
+  blocked: V-SOL OIDs, SMS provider, CLI adapter sample output, mobile apps.
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -780,7 +803,7 @@ Design system (PRD §12, tokens in `tailwind.config.js` matching §12.5.1 exactl
   (PRD §11.1 layering applies to frontend too).
 
 Built: `/login`, `/` (dashboard, 4 StatCards), `/customers` (list+search, new, detail with
-তথ্য/বিল/সংযোগ/টিকেট tabs), `/connections` (list, new/create form, detail with
+তথ্য/টাইমলাইন/বিল/সংযোগ/টিকেট tabs), `/connections` (list, new/create form, detail with
 activate/suspend/disconnect via ConfirmDialog+reason, MAC list), `/invoices` (list, detail with
 line items), `/payments` (list, detail with allocated invoices), `/tickets` (list, new/create form, detail
 with comment box + status dropdown + timeline), `/leads` (list+search, new/create form, detail

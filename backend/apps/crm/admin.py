@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.crm.models import Lead, SlaPolicy, Ticket, TicketCategory, TicketEvent, WorkOrder
+from apps.crm.models import CallLog, Lead, SlaPolicy, Ticket, TicketCategory, TicketEvent, WorkOrder
 from common.admin import ReadOnlyAdminMixin
 
 
@@ -47,3 +47,9 @@ class WorkOrderAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     list_display = ["wo_no", "kind", "status", "technician", "scheduled_at", "customer"]
     list_filter = ["kind", "status"]
     search_fields = ["wo_no", "customer__name", "customer__customer_code"]
+
+
+@admin.register(CallLog)
+class CallLogAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ["customer", "direction", "created_by", "created_at", "follow_up_at"]
+    list_filter = ["direction"]

@@ -73,7 +73,7 @@ export default function FinanceReportPage() {
             </div>
             <div className="rounded-lg border border-navy/10 bg-white p-4 text-navy">
               <h2 className="mb-2 text-sm font-semibold">আদায় (মাধ্যম অনুযায়ী)</h2>
-              {p.cash.by_method.length === 0 && <p className="text-sm text-text-muted">এই সময়ে কোনো আদায় নেই</p>}
+              {p.cash.by_method.length === 0 && <p className="text-sm text-navy/50">এই সময়ে কোনো আদায় নেই</p>}
               {p.cash.by_method.map((m) => (
                 <Row key={m.method} label={`${PAID_VIA_LABEL[m.method as PaidVia] ?? m.method} (${m.count.toLocaleString('bn-BD')})`} value={m.amount} />
               ))}

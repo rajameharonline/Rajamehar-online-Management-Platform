@@ -2,8 +2,10 @@
 import { Navigate } from 'react-router-dom';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PermissionGate from '../../components/ui/PermissionGate';
 import StatCard from '../../components/ui/StatCard';
 import { ErrorState, Skeleton } from '../../components/ui/States';
+import FollowUpsWidget from '../customers/timeline/FollowUpsWidget';
 import { useIsFieldOnly } from '../work-orders/useWorkOrders';
 import { useDashboardStats } from './useDashboardStats';
 
@@ -28,6 +30,9 @@ function OfficeDashboard() {
           <StatCard label="সক্রিয় সংযোগ" value={data.activeConnections.toLocaleString('bn-BD')} />
         </div>
       )}
+      <PermissionGate roles={['admin', 'billing', 'support']}>
+        <FollowUpsWidget />
+      </PermissionGate>
     </div>
   );
 }

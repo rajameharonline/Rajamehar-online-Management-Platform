@@ -5,13 +5,13 @@ export function Money({ value }: { value: string | number }) {
 }
 
 export function DateText({ value }: { value: string | null }) {
-  if (!value) return <span className="text-text-muted">—</span>;
+  if (!value) return <span className="text-navy/50">—</span>;
   const d = new Date(value);
   return <span className="tabular-nums">{d.toLocaleDateString('bn-BD', { timeZone: 'Asia/Dhaka', year: 'numeric', month: 'short', day: 'numeric' })}</span>;
 }
 
 export function DateTimeText({ value }: { value: string | null }) {
-  if (!value) return <span className="text-text-muted">—</span>;
+  if (!value) return <span className="text-navy/50">—</span>;
   const opts = { timeZone: 'Asia/Dhaka', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' } as const;
   return <span className="tabular-nums">{new Date(value).toLocaleString('bn-BD', opts)}</span>;
 }

@@ -82,3 +82,25 @@ export interface Technician {
   first_name: string;
   last_name: string;
 }
+
+export interface CallLog {
+  id: string;
+  customer: string;
+  customer_name: string;
+  customer_phone: string;
+  direction: 'inbound' | 'outbound';
+  summary: string;
+  follow_up_at: string | null;
+  follow_up_done_at: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface TimelineItem {
+  at: string;
+  kind: 'invoice' | 'payment' | 'adjustment' | 'ticket_open' | 'ticket_close' | 'work_order' | 'status' | 'call' | 'message';
+  title: string;
+  detail: string;
+  amount: string | null;
+  link: string;
+}

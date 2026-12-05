@@ -203,3 +203,29 @@ class WorkOrder(PublicIdModel, TimeStampedModel):
             models.Index(fields=["technician", "status"]),
             models.Index(fields=["status", "scheduled_at"]),
         ]
+
+
+class CallLog(PublicIdModel, TimeStampedModel):
+    """PRD §4.3 P1 কল লগ + ফলো-আপ রিমাইন্ডার. The call itself is never edited; only the follow-up
+    is marked done once (`follow_up_done_at`)."""
+
+    class Direction(models.TextChoices):
+        INBOUND = "inbound"
+        OUTBOUND = "outbound"
+
+    customer = models.ForeignKey(
+        "customers.Customer", on_delete=models.PROTECT, related_name="calls"
+    )
+    direction = models.CharField(max_length=8, choices=Direction.choices)
+    summary = models.TextField()
+    follow_up_at = models.DateTimeField(null=True, blank=True)
+    follow_up_done_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["customer", "-created_at"]),
+            models.Index(fields=["created_by", "follow_up_at"]),
+        ]

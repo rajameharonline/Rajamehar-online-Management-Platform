@@ -33,6 +33,7 @@ import PaymentsListPage from '../pages/payments/PaymentsListPage';
 import PlanDetailPage from '../pages/plans/PlanDetailPage';
 import PlanFormPage from '../pages/plans/PlanFormPage';
 import PlansListPage from '../pages/plans/PlansListPage';
+import DowntimeReportPage from '../pages/reports/DowntimeReportPage';
 import StaffListPage from '../pages/staff/StaffListPage';
 import TicketDetailPage from '../pages/tickets/TicketDetailPage';
 import TicketFormPage from '../pages/tickets/TicketFormPage';
@@ -76,6 +77,7 @@ export default function App() {
           <Route path="/monitoring/alerts" element={<AlertsListPage />} />
           <Route path="/monitoring/incidents" element={<IncidentsListPage />} />
           <Route path="/monitoring/incidents/:id" element={<IncidentDetailPage />} />
+          <Route path="/reports/downtime" element={<DowntimeReportPage />} />
           <Route path="/monitoring/mac-mismatches" element={<MacMismatchListPage />} />
         </Route>
       </Route>

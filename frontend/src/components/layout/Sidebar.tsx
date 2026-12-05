@@ -20,6 +20,7 @@ const LINKS: { to: string; label: string; icon: IconName; roles?: Role[] }[] = [
   { to: '/network/onus', label: 'ONU', icon: 'signal', roles: ['admin', 'noc', 'support'] },
   { to: '/monitoring/alerts', label: 'অ্যালার্ট', icon: 'bell', roles: ['admin', 'noc', 'support'] },
   { to: '/monitoring/incidents', label: 'আউটেজ', icon: 'zap', roles: ['admin', 'noc', 'support'] },
+  { to: '/reports/downtime', label: 'SLA রিপোর্ট', icon: 'chart', roles: ['admin', 'noc', 'support'] },
   { to: '/monitoring/mac-mismatches', label: 'MAC মিসম্যাচ', icon: 'alert', roles: ['admin', 'noc', 'support'] },
   { to: '/network/credentials', label: 'ক্রেডেনশিয়াল', icon: 'key', roles: ['admin'] },
   { to: '/staff', label: 'স্টাফ', icon: 'shield', roles: ['admin'] },

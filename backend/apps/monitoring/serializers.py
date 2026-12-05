@@ -102,3 +102,72 @@ class IncidentSerializer(serializers.ModelSerializer):
     def get_ticket_no(self, obj) -> str | None:
         t = self._ticket(obj)
         return t.ticket_no if t else None
+
+
+class DowntimeQuerySerializer(serializers.Serializer):
+    """`?start=YYYY-MM-DD&end=YYYY-MM-DD` (end inclusive); default: this month so far."""
+
+    start = serializers.DateField(required=False)
+    end = serializers.DateField(required=False)
+
+    def validate(self, attrs):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.monitoring.reports import MAX_DAYS
+
+        today = timezone.localdate()
+        start = attrs.get("start") or today.replace(day=1)
+        end = attrs.get("end") or today
+        if end < start:
+            raise serializers.ValidationError("end must not be before start")
+        if end - start > timedelta(days=MAX_DAYS):
+            raise serializers.ValidationError(f"period longer than {MAX_DAYS} days")
+        return {"start": start, "end": end}
+
+
+class _PortDowntimeSerializer(serializers.Serializer):
+    device = serializers.UUIDField()
+    device_name = serializers.CharField()
+    port_no = serializers.IntegerField()
+    incidents = serializers.IntegerField()
+    affected_onus = serializers.IntegerField()
+    downtime_minutes = serializers.FloatField()
+    availability_pct = serializers.FloatField()
+
+
+class _ConnectionDowntimeSerializer(serializers.Serializer):
+    connection = serializers.UUIDField()
+    pppoe_username = serializers.CharField(allow_null=True)
+    customer_name = serializers.CharField()
+    incidents = serializers.IntegerField()
+    downtime_minutes = serializers.FloatField()
+    availability_pct = serializers.FloatField()
+
+
+class _DowntimeSummarySerializer(serializers.Serializer):
+    incidents = serializers.IntegerField()
+    ongoing = serializers.IntegerField()
+    outage_minutes = serializers.FloatField()
+    affected_connections = serializers.IntegerField()
+    connection_downtime_minutes = serializers.FloatField()
+
+
+class _TicketSlaSerializer(serializers.Serializer):
+    total = serializers.IntegerField()
+    met = serializers.IntegerField()
+    breached = serializers.IntegerField()
+    pending = serializers.IntegerField()
+    no_sla = serializers.IntegerField()
+    met_pct = serializers.FloatField(allow_null=True)
+
+
+class DowntimeReportSerializer(serializers.Serializer):
+    start = serializers.DateField(source="from")
+    end = serializers.DateField(source="to")
+    period_minutes = serializers.FloatField()
+    summary = _DowntimeSummarySerializer()
+    ports = _PortDowntimeSerializer(many=True)
+    connections = _ConnectionDowntimeSerializer(many=True)
+    tickets = _TicketSlaSerializer()

@@ -43,3 +43,34 @@ export interface Incident {
   ticket_no: string | null;
   connections: { connection: string; pppoe_username: string | null; customer_name: string }[];
 }
+
+export interface DowntimeReport {
+  start: string;
+  end: string;
+  period_minutes: number;
+  summary: {
+    incidents: number;
+    ongoing: number;
+    outage_minutes: number;
+    affected_connections: number;
+    connection_downtime_minutes: number;
+  };
+  ports: {
+    device: string;
+    device_name: string;
+    port_no: number;
+    incidents: number;
+    affected_onus: number;
+    downtime_minutes: number;
+    availability_pct: number;
+  }[];
+  connections: {
+    connection: string;
+    pppoe_username: string | null;
+    customer_name: string;
+    incidents: number;
+    downtime_minutes: number;
+    availability_pct: number;
+  }[];
+  tickets: { total: number; met: number; breached: number; pending: number; no_sla: number; met_pct: number | null };
+}

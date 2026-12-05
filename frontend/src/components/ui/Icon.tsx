@@ -22,6 +22,7 @@ const PATHS: Record<string, string> = {
   alert: 'M12 3 2 20h20L12 3Zm0 6v5m0 3h.01',
   signal: 'M4 20v-3M9 20v-7M14 20V9M19 20V5',
   zap: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   shield: 'M12 2 4 5v6c0 5 3.5 8.5 8 9 4.5-.5 8-4 8-9V5l-8-3Z',
 };
 

@@ -133,7 +133,8 @@ Phase 2
 - [x] PON mass-outage detection → `monitoring.Incident` + affected connections + auto master
   ticket + emailed `pon_outage` alert (PRD §5.2 P1) — see §8
 - [ ] Verify V-SOL OIDs on a real V1600D4-L/D8 per firmware; CLI (SSH/Telnet) adapter fallback;
-  SNMP v3; downtime SLA report (P1)
+  SNMP v3
+- [x] Downtime / SLA report (`/api/v1/monitoring/reports/downtime/`, `/reports/downtime`) — see §8
 - [ ] customer app, staff app, SMS (provider not chosen yet).
 - [x] Customer self-pay bKash via per-invoice pay link (`/pay/:token`) — see §8
 Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
@@ -601,6 +602,30 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: verify V-SOL OIDs on a real OLT (send snmpwalk output); downtime SLA report;
   SMS adapter (needs provider) to tell affected customers about outages; CLI adapter; SNMP v3.
 
+- Downtime / SLA report (PRD §5.2 P1 "ডাউনটাইম নিয়ে SLA রিপোর্ট"). Read-only, no model change.
+  `apps/monitoring/reports.py` `downtime_report(start, end)` (end inclusive, Asia/Dhaka day
+  bounds, period capped at "now"): incidents overlapping the period, each clipped to it (ongoing
+  ones count until now); per port: incidents, affected ONUs, downtime minutes, availability %
+  (1 − downtime/period; exact because a port has at most one open incident); per connection (from
+  `IncidentConnection`): incidents, downtime, availability, worst 50 first; summary: incidents,
+  ongoing, outage minutes, affected connections, connection-downtime minutes; ticket SLA for
+  tickets opened in the period: met (closed ≤ sla_due_at), breached (closed late or still open
+  past due), pending, no_sla, met_pct over met+breached. Only PON outages count as downtime —
+  single-customer faults aren't measured there (no per-connection online history yet) and appear
+  in the ticket SLA part instead. API `GET /api/v1/monitoring/reports/downtime/?start=&end=`
+  (default this month so far; 400 if end < start or > 366 days; roles admin/noc/support; typed
+  response serializers for OpenAPI). Frontend `pages/reports/{DowntimeReportPage,
+  useDowntimeReport}` (`/reports/downtime`, sidebar "SLA রিপোর্ট" with new `chart` icon): date
+  range, 4 StatCards, per-port and per-connection tables, client-side CSV download (UTF-8 BOM for
+  Excel). Tests: 92 passing (2 new in `apps/monitoring/tests/test_downtime_report.py`: clipping at
+  both period ends, ongoing incident, exact availability, ticket SLA buckets, API defaults/
+  validation/RBAC). Ruff/black/migrations/OpenAPI clean. Verified end-to-end with Playwright:
+  2 outages (90 + 40 min) → cards "২ ঘ ১০ মি", PON1 98.723% (matches the elapsed month), CSV
+  downloaded with Bengali names, an empty November range shows the empty state, 390px layout;
+  no console errors.
+- Next suggested: per-connection online history (RADIUS sessions/ONU status) so single-customer
+  downtime can be measured too; verify V-SOL OIDs on a real OLT; SMS adapter (needs provider).
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -631,7 +656,7 @@ with convert-to-customer action), `/plans` (list, new/create form, detail with p
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
 activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login), `/network/onus` (list,
-detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections).
+detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report).
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).

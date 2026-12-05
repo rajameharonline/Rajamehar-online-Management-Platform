@@ -1,0 +1,40 @@
+from django.contrib import admin
+
+from apps.crm.models import Lead, SlaPolicy, Ticket, TicketCategory, TicketEvent
+from common.admin import ReadOnlyAdminMixin
+
+
+class TicketEventInline(ReadOnlyAdminMixin, admin.TabularInline):
+    model = TicketEvent
+    extra = 0
+
+
+@admin.register(TicketCategory)
+class TicketCategoryAdmin(admin.ModelAdmin):
+    search_fields = ["name"]
+
+
+@admin.register(SlaPolicy)
+class SlaPolicyAdmin(admin.ModelAdmin):
+    list_display = ["category", "priority", "response_min", "resolve_min"]
+    list_filter = ["category", "priority"]
+
+
+@admin.register(Ticket)
+class TicketAdmin(admin.ModelAdmin):
+    list_display = ["ticket_no", "customer", "category", "priority", "status", "assigned_to"]
+    search_fields = ["ticket_no", "customer__name", "customer__customer_code"]
+    list_filter = ["status", "priority", "category"]
+    readonly_fields = ["public_id", "ticket_no", "status", "sla_due_at", "opened_at", "closed_at"]
+    inlines = [TicketEventInline]
+
+    def has_delete_permission(self, request, obj=None):
+        return False  # status/assignment change only via the API's actions
+
+
+@admin.register(Lead)
+class LeadAdmin(admin.ModelAdmin):
+    list_display = ["name", "phone", "source", "status", "assigned_to", "converted_customer"]
+    search_fields = ["name", "phone"]
+    list_filter = ["status"]
+    readonly_fields = ["status", "converted_customer"]

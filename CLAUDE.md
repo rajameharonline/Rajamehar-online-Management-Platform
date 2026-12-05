@@ -119,7 +119,7 @@ Phase 1 – MVP
   tickets (list/detail+create form), leads (list/detail+create form, convert action), plans
   (list/detail+create form, price history), network devices+credentials (admin), staff/role
   management (admin) — see §10
-- [ ] Django admin registrations for all models
+- [x] Django admin registrations for all models
 - [ ] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
 - [ ] docker-compose: FreeRADIUS DB + schema; `suspended` group (Auth-Type Reject) + plan groups
 - [ ] Verify on real hardware/sandbox: MikroTik staging router, FreeRADIUS, bKash sandbox
@@ -206,6 +206,23 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   instead. Tests: 63 passing (no backend change this round). No console errors.
 - Next suggested: Django admin registrations for all models; Bengali i18n centralization; wider
   Toast usage in mutations — per §10/§7.
+- Built Django admin for every model (§7 item done). New `common/admin.py` (`ReadOnlyAdminMixin`:
+  no add/change/delete, for `AppendOnlyModel`-backed admins — the model's own `save`/`delete`
+  already raise, but the mixin keeps the admin UI from offering a form that would 400). Registered:
+  accounts (User via a `UserAdmin` subclass with `roles` in `filter_horizontal`, Role), customers
+  (Customer — `nid_enc` excluded entirely, never shown even as ciphertext; Zone; Reseller), plans
+  (Plan with a read-only `PlanPrice` inline), connections (Connection — `password_ref` excluded;
+  `ConnectionMac` inline; read-only `StatusHistory` inline + its own admin), network (Device,
+  CredentialRef), billing (Invoice with a read-only `InvoiceLine` inline, no delete; read-only
+  LedgerEntry), payments (Payment/GatewayTxn — no add/delete, since both are created only through
+  `record_payment`/the bKash flow; read-only `Allocation` inline), crm (Ticket with a read-only
+  `TicketEvent` inline + no delete; Lead with `status`/`converted_customer` read-only; TicketCategory;
+  SlaPolicy), core (read-only AuditLog). Verified with `manage.py check` (0 issues) and Playwright:
+  logged into `/admin/`, confirmed all 19 model list pages return 200 with no console errors, and
+  the index correctly shows "দেখুন" (view-only) vs "যোগ করুন"/"পরিবর্তন" per model's permissions.
+  Tests: 63 passing (no app-code change this round, only `admin.py` files + `common/admin.py`).
+- Next suggested: Bengali i18n centralization, wider Toast usage in mutations, mobile breakpoint
+  audit — per §10.
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
@@ -261,8 +278,10 @@ credential create → device create → detail; plan create → add price → hi
 create → role toggle → edit dialog role change persists (confirmed in DB directly, since a
 Playwright selector ambiguity made the on-screen check misleading — see §9).
 
+Django admin: every model registered (see §8 entry for the full list and per-model rules);
+`common/admin.py`'s `ReadOnlyAdminMixin` locks down `AppendOnlyModel`-backed admins.
+
 NOT built yet (do these next, in roughly this order):
-- Django admin registrations for all models (PRD roadmap item)
 - Bengali i18n file (text is inline Bengali in components right now, not centralized —
   PRD §11.1 says texts belong in an i18n file; revisit if English is ever needed)
 - Storybook (PRD §11.6, marked P2)

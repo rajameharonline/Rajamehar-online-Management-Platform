@@ -8,6 +8,7 @@ import { FormField, Select, TextInput } from '../../components/ui/FormField';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { useToast } from '../../components/ui/Toast';
+import WorkOrdersSection from '../work-orders/WorkOrdersSection';
 import TicketTimeline from './TicketTimeline';
 import { useAddComment, useChangeStatus, useTicket } from './useTicket';
 
@@ -77,6 +78,7 @@ export default function TicketDetailPage() {
         </Button>
       </form>
       <TicketTimeline events={ticket.events} />
+      <WorkOrdersSection ticketId={ticket.id} defaultKind="repair" />
     </div>
   );
 }

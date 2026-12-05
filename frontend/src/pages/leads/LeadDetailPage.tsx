@@ -10,6 +10,7 @@ import StatusBadge from '../../components/ui/StatusBadge';
 import { useToast } from '../../components/ui/Toast';
 import type { Customer } from '../../types';
 import { useConvertLead, useLead } from './useLead';
+import WorkOrdersSection from '../work-orders/WorkOrdersSection';
 
 export default function LeadDetailPage() {
   const { id = '' } = useParams();
@@ -63,6 +64,7 @@ export default function LeadDetailPage() {
           </div>
         </PermissionGate>
       )}
+      <WorkOrdersSection leadId={lead.id} defaultKind="survey" />
     </div>
   );
 }

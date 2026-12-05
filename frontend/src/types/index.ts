@@ -1,5 +1,5 @@
 /** Shared API types. Keep in sync with backend serializers (backend/apps, serializers.py files). */
-export type Role = 'admin' | 'billing' | 'support' | 'noc';
+export type Role = 'admin' | 'billing' | 'support' | 'noc' | 'technician';
 
 export interface Me {
   id: number;

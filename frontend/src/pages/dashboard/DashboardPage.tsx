@@ -1,10 +1,18 @@
 /** Dashboard template: PageHeader + StatCard row (PRD §12.4). */
+import { Navigate } from 'react-router-dom';
+
 import PageHeader from '../../components/layout/PageHeader';
 import StatCard from '../../components/ui/StatCard';
 import { ErrorState, Skeleton } from '../../components/ui/States';
+import { useIsFieldOnly } from '../work-orders/useWorkOrders';
 import { useDashboardStats } from './useDashboardStats';
 
+/** Field technicians have no office dashboard: their home is their work-order list. */
 export default function DashboardPage() {
+  return useIsFieldOnly() ? <Navigate to="/work-orders" replace /> : <OfficeDashboard />;
+}
+
+function OfficeDashboard() {
   const { data, isLoading, error } = useDashboardStats();
 
   return (

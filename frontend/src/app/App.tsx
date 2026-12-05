@@ -38,6 +38,8 @@ import StaffListPage from '../pages/staff/StaffListPage';
 import TicketDetailPage from '../pages/tickets/TicketDetailPage';
 import TicketFormPage from '../pages/tickets/TicketFormPage';
 import TicketsListPage from '../pages/tickets/TicketsListPage';
+import WorkOrderDetailPage from '../pages/work-orders/WorkOrderDetailPage';
+import WorkOrdersListPage from '../pages/work-orders/WorkOrdersListPage';
 
 export default function App() {
   return (
@@ -61,6 +63,8 @@ export default function App() {
           <Route path="/tickets" element={<TicketsListPage />} />
           <Route path="/tickets/new" element={<TicketFormPage />} />
           <Route path="/tickets/:id" element={<TicketDetailPage />} />
+          <Route path="/work-orders" element={<WorkOrdersListPage />} />
+          <Route path="/work-orders/:id" element={<WorkOrderDetailPage />} />
           <Route path="/leads" element={<LeadsListPage />} />
           <Route path="/leads/new" element={<LeadFormPage />} />
           <Route path="/leads/:id" element={<LeadDetailPage />} />

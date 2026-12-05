@@ -1,6 +1,10 @@
-from django.db import models
+from datetime import datetime, time, timedelta
 
-from apps.crm.models import Lead, Ticket
+from django.db import models
+from django.utils import timezone
+
+from apps.crm.models import Lead, Ticket, WorkOrder
+from common.permissions import ADMIN, NOC, SUPPORT
 
 
 def leads_queryset(search: str = "", status: str = ""):
@@ -24,4 +28,40 @@ def tickets_queryset(
         qs = qs.filter(assigned_to_id=assigned_to)
     if customer:
         qs = qs.filter(customer__public_id=customer)
+    return qs
+
+
+def is_field_only(user) -> bool:
+    """A technician without an office role: restricted to their own work orders."""
+    return not user.is_superuser and not user.roles.filter(name__in=[ADMIN, SUPPORT, NOC]).exists()
+
+
+def work_orders_queryset(params, user):
+    qs = WorkOrder.objects.select_related(
+        "ticket", "lead", "customer", "connection", "onu", "technician", "created_by"
+    ).order_by(models.F("scheduled_at").asc(nulls_last=True), "-created_at")
+    if is_field_only(user):
+        qs = qs.filter(technician=user)
+    if params.get("status"):
+        qs = qs.filter(status__in=params["status"].split(","))
+    if params.get("open") in ("true", "1"):
+        qs = qs.filter(status__in=["pending", "scheduled", "in_progress"])
+    if params.get("technician") == "me":
+        qs = qs.filter(technician=user)
+    elif params.get("technician"):
+        qs = qs.filter(technician__username=params["technician"])
+    for key, field in (("ticket", "ticket__public_id"), ("customer", "customer__public_id")):
+        if params.get(key):
+            qs = qs.filter(**{field: params[key]})
+    if params.get("lead", "").isdigit():
+        qs = qs.filter(lead_id=int(params["lead"]))
+    if params.get("kind"):
+        qs = qs.filter(kind=params["kind"])
+    if params.get("date"):
+        try:
+            day = datetime.strptime(params["date"], "%Y-%m-%d").date()
+        except ValueError:
+            return qs.none()
+        start = timezone.make_aware(datetime.combine(day, time.min))
+        qs = qs.filter(scheduled_at__gte=start, scheduled_at__lt=start + timedelta(days=1))
     return qs

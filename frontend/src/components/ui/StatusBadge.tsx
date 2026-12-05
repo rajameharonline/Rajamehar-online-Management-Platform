@@ -11,6 +11,9 @@ const TONE_CLASS: Record<Tone, string> = {
 
 const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   active: { label: 'সক্রিয়', tone: 'success' },
+  scheduled: { label: 'নির্ধারিত', tone: 'info' },
+  done: { label: 'সম্পন্ন', tone: 'success' },
+  cancelled: { label: 'বাতিল', tone: 'neutral' },
   suspended: { label: 'সাসপেন্ড', tone: 'warning' },
   disconnected: { label: 'সংযোগ বিচ্ছিন্ন', tone: 'danger' },
   pending: { label: 'অপেক্ষমাণ', tone: 'neutral' },

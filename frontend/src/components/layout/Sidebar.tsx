@@ -8,12 +8,13 @@ import Logo from '../ui/Logo';
 import type { Role } from '../../types';
 
 const LINKS: { to: string; label: string; icon: IconName; roles?: Role[] }[] = [
-  { to: '/', label: 'ড্যাশবোর্ড', icon: 'home' },
-  { to: '/customers', label: 'গ্রাহক', icon: 'user' },
-  { to: '/connections', label: 'সংযোগ', icon: 'link' },
+  { to: '/', label: 'ড্যাশবোর্ড', icon: 'home', roles: ['admin', 'billing', 'support', 'noc'] },
+  { to: '/customers', label: 'গ্রাহক', icon: 'user', roles: ['admin', 'billing', 'support', 'noc'] },
+  { to: '/connections', label: 'সংযোগ', icon: 'link', roles: ['admin', 'billing', 'support', 'noc'] },
   { to: '/invoices', label: 'ইনভয়েস', icon: 'fileText', roles: ['admin', 'billing', 'support'] },
   { to: '/payments', label: 'পেমেন্ট', icon: 'card', roles: ['admin', 'billing'] },
-  { to: '/tickets', label: 'টিকেট', icon: 'tag' },
+  { to: '/tickets', label: 'টিকেট', icon: 'tag', roles: ['admin', 'billing', 'support', 'noc'] },
+  { to: '/work-orders', label: 'ওয়ার্ক অর্ডার', icon: 'tool', roles: ['admin', 'support', 'noc', 'technician'] },
   { to: '/leads', label: 'লিড', icon: 'userPlus', roles: ['admin', 'billing', 'support', 'noc'] },
   { to: '/plans', label: 'প্ল্যান', icon: 'package', roles: ['admin', 'billing', 'support'] },
   { to: '/network/devices', label: 'ডিভাইস', icon: 'server', roles: ['admin', 'noc', 'support'] },

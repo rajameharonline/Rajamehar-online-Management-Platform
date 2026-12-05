@@ -34,6 +34,7 @@ def test_roles_seeded(db):
         "admin",
         "billing",
         "support",
+        "technician",
         "noc",
     }
 

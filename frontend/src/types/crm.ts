@@ -43,3 +43,42 @@ export interface Lead {
   assigned_to: string | null;
   converted_customer: string | null;
 }
+
+export type WorkOrderKind = 'survey' | 'install' | 'repair';
+export type WorkOrderStatus = 'pending' | 'scheduled' | 'in_progress' | 'done' | 'cancelled';
+
+/** Field service job (backend apps/crm/work_orders.py). Carries all on-site info. */
+export interface WorkOrder {
+  id: string;
+  wo_no: string;
+  kind: WorkOrderKind;
+  status: WorkOrderStatus;
+  ticket: string | null;
+  ticket_no: string | null;
+  lead: number | null;
+  lead_name: string | null;
+  lead_phone: string | null;
+  customer: string | null;
+  customer_name: string | null;
+  customer_code: string | null;
+  customer_phone: string | null;
+  connection: string | null;
+  pppoe_username: string | null;
+  onu_serial: string | null;
+  technician: string | null;
+  scheduled_at: string | null;
+  address: string;
+  description: string;
+  result: string;
+  cancel_reason: string;
+  created_by: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface Technician {
+  username: string;
+  first_name: string;
+  last_name: string;
+}

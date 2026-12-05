@@ -62,7 +62,8 @@ OpenAPI 0 errors, commit + push.
   and set `entity = "..."` — it audits create/update/destroy automatically; if you override
   `perform_destroy` (e.g. for soft delete) call `self.audit_delete(instance)` yourself.
 - Devices: `mgmt_ip` is `inet` on Postgres — never filter it with a non-IP string.
-  Device delete is soft and refused while connections use it as `nas`. Roles seeded by migration `accounts/0002_seed_roles`: admin, billing, support, noc.
+  Device delete is soft and refused while connections use it as `nas`. Roles seeded by migrations `accounts/0002_seed_roles` (admin, billing, support, noc) and
+  `0003_seed_technician_role` (technician — field staff, only `/crm/work-orders/`, own jobs only).
 - API: `/api/v1/`, pagination on, write endpoints for money require `Idempotency-Key` header
   (stored as `"<user_pk>:<key>"`). Throttle scopes: `payment` 10/min, `bkash_callback` 60/min.
 - Device/gateway calls: timeouts, retries with backoff+jitter, never block the request thread.
@@ -140,6 +141,8 @@ Phase 2
 - [ ] customer app, staff app, SMS (provider not chosen yet).
 - [x] Customer self-pay bKash via per-invoice pay link (`/pay/:token`) — see §8
 Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
+- [x] Field service work orders (survey/install/repair, technician role, schedule) — see §8
+- [ ] Resellers, accounting (expenses, daily cash closing, P&L), client timeline, call log
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 
 ## 8. Progress log (newest last; one entry per work session)
@@ -688,6 +691,40 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: V-SOL OIDs on a real OLT (needs snmpwalk); SMS adapter (needs provider); CLI
   adapter; mobile apps (Phase 2); frontend leftovers (i18n file, FilterBar sheet, Storybook).
 
+- Field service work orders (PRD §4.3 P1 + the P0 lead "সার্ভে/অনবোর্ডিং ওয়ার্ক অর্ডার" step,
+  §10.5 crm_work_order). New role `technician` (migration `accounts/0003`, constant
+  `common.permissions.TECHNICIAN`). Model `crm.WorkOrder` (migration `crm/0003`): wo_no
+  `WO-YYYYMM-<pk>`, kind survey/install/repair (**survey added** for the lead step), status
+  pending→scheduled→in_progress→done | cancelled, ticket/lead/customer/connection/onu FKs (PROTECT),
+  technician, scheduled_at, address (defaults to the customer's), description, result,
+  cancel_reason, created_by, started/completed_at. Service `apps/crm/work_orders.py` (row-locked
+  transitions; `WorkOrderError` → 409): create needs a ticket, lead or customer (ticket fills
+  customer/connection, closed ticket refused, connection must belong to the customer); `assign`
+  only to an active technician; `complete` — repair on a ticket adds a timeline comment (ticket
+  stays open for support to confirm), survey on a new lead → lead `surveyed`, an ONU serial binds
+  that ONU to the WO's connection **only if the ONU is unbound** (never moves another customer's
+  ONU). API `/api/v1/crm/work-orders/` (`apps/crm/work_order_views.py`; list/retrieve/create +
+  `assign`/`start`/`complete`/`cancel`, `technicians/`; filters `open,status=a,b,technician=me,
+  date,ticket,lead,customer,kind`): office roles admin/support/noc do everything; a technician-only
+  user sees only their own WOs (others 404) and can only start/complete; every action audited
+  (`entity=work_order`). The serializer carries customer name/code/phone, address, PPPoE username,
+  so technicians never need the customer APIs. Read-only admin. Frontend: `pages/work-orders/
+  {WorkOrdersListPage (চলমান/আজ/সম্পন্ন/বাতিল/সব), WorkOrderDetailPage, WorkOrderActions,
+  CreateWorkOrderDialog, WorkOrdersSection, workOrderColumns, useWorkOrders}`; section +
+  create button on ticket detail (repair) and lead detail (survey); sidebar "ওয়ার্ক অর্ডার" (`tool`
+  icon); dashboard/customers/connections/tickets links now gated to office roles (they 403 for a
+  technician) and `/` redirects a technician-only user to `/work-orders` (`useIsFieldOnly`); on WO
+  detail a technician sees customer/ticket as text, not links; `Role` type gained `technician`;
+  badges scheduled/done/cancelled. Tests: 104 passing (2 new in `apps/crm/tests/
+  test_work_orders.py`; role-count assertions updated for the 5th role). Ruff/black/migrations/
+  OpenAPI clean (0 errors, no new warnings). Verified with Playwright: support creates a WO from a
+  ticket → assigns tech1 with a time → tech1 logs in, lands on their list (only nav item), at
+  390px starts + completes with an ONU serial → ONU bound to the connection (DB), result comment
+  on the ticket, WO shown done on the ticket; 4 audit rows; no console errors.
+- Next suggested: resellers + commission (PRD §4.2/§10), accounting (expenses, daily cash
+  closing, mini P&L), client timeline; still blocked: V-SOL OIDs (snmpwalk), SMS (provider),
+  CLI adapter (sample output), mobile apps (field app would reuse `/crm/work-orders/`).
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -718,7 +755,7 @@ with convert-to-customer action), `/plans` (list, new/create form, detail with p
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
 activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login), `/network/onus` (list,
-detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history.
+detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail).
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).

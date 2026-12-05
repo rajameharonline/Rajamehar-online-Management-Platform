@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.crm.models import Lead, SlaPolicy, Ticket, TicketCategory, TicketEvent
+from apps.crm.models import Lead, SlaPolicy, Ticket, TicketCategory, TicketEvent, WorkOrder
 from common.admin import ReadOnlyAdminMixin
 
 
@@ -38,3 +38,12 @@ class LeadAdmin(admin.ModelAdmin):
     search_fields = ["name", "phone"]
     list_filter = ["status"]
     readonly_fields = ["status", "converted_customer"]
+
+
+@admin.register(WorkOrder)
+class WorkOrderAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    """Read-only: status changes only through the API actions (audited)."""
+
+    list_display = ["wo_no", "kind", "status", "technician", "scheduled_at", "customer"]
+    list_filter = ["kind", "status"]
+    search_fields = ["wo_no", "customer__name", "customer__customer_code"]

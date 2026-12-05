@@ -3,6 +3,7 @@
 from rest_framework.permissions import BasePermission
 
 ADMIN, BILLING, SUPPORT, NOC = "admin", "billing", "support", "noc"
+TECHNICIAN = "technician"  # field staff: sees and works only their own work orders
 
 
 class HasRole(BasePermission):

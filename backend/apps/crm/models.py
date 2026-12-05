@@ -134,3 +134,72 @@ class TicketEvent(AppendOnlyModel):
 
     class Meta:
         indexes = [models.Index(fields=["ticket", "created_at"])]
+
+
+class WorkOrder(PublicIdModel, TimeStampedModel):
+    """PRD §10.5 crm_work_order: field job (survey/install/repair) for a technician. Linked to a
+    ticket (repair), a lead (survey/install from the sales pipeline) and/or a customer.
+    Status changes only through `apps.crm.work_orders` (each audited).
+    Deviation: `survey` kind added for the lead "সার্ভে" step (PRD §4.3 P0)."""
+
+    class Kind(models.TextChoices):
+        SURVEY = "survey"
+        INSTALL = "install"
+        REPAIR = "repair"
+
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        SCHEDULED = "scheduled"
+        IN_PROGRESS = "in_progress"
+        DONE = "done"
+        CANCELLED = "cancelled"
+
+    wo_no = models.CharField(max_length=30, unique=True)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    ticket = models.ForeignKey(
+        Ticket, null=True, blank=True, on_delete=models.PROTECT, related_name="work_orders"
+    )
+    lead = models.ForeignKey(
+        Lead, null=True, blank=True, on_delete=models.PROTECT, related_name="work_orders"
+    )
+    customer = models.ForeignKey(
+        "customers.Customer",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="work_orders",
+    )
+    connection = models.ForeignKey(
+        "connections.Connection",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="work_orders",
+    )
+    onu = models.ForeignKey(
+        "network.Onu", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    technician = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="work_orders",
+    )
+    scheduled_at = models.DateTimeField(null=True, blank=True)
+    address = models.CharField(max_length=255, blank=True)
+    description = models.TextField(blank=True)
+    result = models.TextField(blank=True)
+    cancel_reason = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["technician", "status"]),
+            models.Index(fields=["status", "scheduled_at"]),
+        ]

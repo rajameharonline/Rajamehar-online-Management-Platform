@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from apps.accounts.models import User
 from apps.connections.models import Connection
-from apps.crm.models import Lead, SlaPolicy, Ticket, TicketCategory, TicketEvent
+from apps.crm.models import Lead, SlaPolicy, Ticket, TicketCategory, TicketEvent, WorkOrder
 from apps.customers.models import Customer
 
 
@@ -106,3 +106,88 @@ class LeadSerializer(serializers.ModelSerializer):
 
 class ConvertLeadSerializer(serializers.Serializer):
     customer = serializers.UUIDField()
+
+
+class WorkOrderSerializer(serializers.ModelSerializer):
+    """Everything a technician needs on site, so field staff never need the customer APIs."""
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    ticket = serializers.UUIDField(source="ticket.public_id", read_only=True, default=None)
+    ticket_no = serializers.CharField(source="ticket.ticket_no", read_only=True, default=None)
+    lead_name = serializers.CharField(source="lead.name", read_only=True, default=None)
+    lead_phone = serializers.CharField(source="lead.phone", read_only=True, default=None)
+    customer = serializers.UUIDField(source="customer.public_id", read_only=True, default=None)
+    customer_name = serializers.CharField(source="customer.name", read_only=True, default=None)
+    customer_code = serializers.CharField(
+        source="customer.customer_code", read_only=True, default=None
+    )
+    customer_phone = serializers.CharField(source="customer.phone", read_only=True, default=None)
+    connection = serializers.UUIDField(source="connection.public_id", read_only=True, default=None)
+    pppoe_username = serializers.CharField(
+        source="connection.pppoe_username", read_only=True, default=None
+    )
+    onu_serial = serializers.CharField(source="onu.serial", read_only=True, default=None)
+    technician = serializers.CharField(source="technician.username", read_only=True, default=None)
+    created_by = serializers.CharField(source="created_by.username", read_only=True, default=None)
+
+    class Meta:
+        model = WorkOrder
+        fields = [
+            "id",
+            "wo_no",
+            "kind",
+            "status",
+            "ticket",
+            "ticket_no",
+            "lead",
+            "lead_name",
+            "lead_phone",
+            "customer",
+            "customer_name",
+            "customer_code",
+            "customer_phone",
+            "connection",
+            "pppoe_username",
+            "onu_serial",
+            "technician",
+            "scheduled_at",
+            "address",
+            "description",
+            "result",
+            "cancel_reason",
+            "created_by",
+            "started_at",
+            "completed_at",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class WorkOrderCreateSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=WorkOrder.Kind.choices)
+    ticket = serializers.UUIDField(required=False, allow_null=True)
+    lead = serializers.IntegerField(required=False, allow_null=True)
+    customer = serializers.UUIDField(required=False, allow_null=True)
+    connection = serializers.UUIDField(required=False, allow_null=True)
+    address = serializers.CharField(required=False, allow_blank=True, default="", max_length=255)
+    description = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class WorkOrderAssignSerializer(serializers.Serializer):
+    technician = serializers.CharField()
+    scheduled_at = serializers.DateTimeField()
+
+
+class WorkOrderCompleteSerializer(serializers.Serializer):
+    result = serializers.CharField()
+    onu_serial = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class WorkOrderCancelSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=255)
+
+
+class TechnicianSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["username", "first_name", "last_name"]

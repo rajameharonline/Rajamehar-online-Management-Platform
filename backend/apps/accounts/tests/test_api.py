@@ -97,4 +97,4 @@ def test_admin_cannot_see_superuser_and_non_admin_denied(admin, db):
     c.force_authenticate(other)
     assert c.get("/api/v1/accounts/staff/").status_code == 403
     assert c.get("/api/v1/accounts/me/").status_code == 200
-    assert len(admin.get("/api/v1/accounts/roles/").json()["results"]) == 4
+    assert len(admin.get("/api/v1/accounts/roles/").json()["results"]) == 5

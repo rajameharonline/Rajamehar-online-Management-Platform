@@ -520,7 +520,7 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   Storybook).
 
 - OLT/ONU polling (Phase 2, user's choice "OLT/SNMP skeleton"). Models (migrations
-  `network/0002`, `monitoring/0003`): `Device.polling_method` (snmp/cli/api, set by the probe),
+  `network/0002`, `monitoring/0003`+`0004`): `Device.polling_method` (snmp/cli/api, set by the probe),
   `network.OltPort` (device, port_no, pon/uplink, max_onu; unique(device, port_no)),
   `network.Onu` (PRD network_onu: serial unique, olt_port/onu_index nullable = not currently seen,
   unique(olt_port, onu_index); mac normalised; status unknown/online/offline; rx/tx dBm Decimal;

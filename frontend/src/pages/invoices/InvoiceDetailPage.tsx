@@ -6,6 +6,7 @@ import { DateText, Money } from '../../components/ui/format';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import StatusBadge from '../../components/ui/StatusBadge';
 import AdjustmentsSection from './AdjustmentsSection';
+import PayLinksSection from './PayLinksSection';
 import { useInvoice } from './useInvoice';
 
 export default function InvoiceDetailPage() {
@@ -66,6 +67,7 @@ export default function InvoiceDetailPage() {
         rowKey={(r) => r.description}
         emptyMessage="কোনো লাইন আইটেম নেই"
       />
+      <PayLinksSection invoiceId={invoice.id} payable={invoice.status === 'issued' || invoice.status === 'partial'} />
       <AdjustmentsSection invoiceId={invoice.id} />
     </div>
   );

@@ -129,7 +129,8 @@ Phase 2
 - [x] Alert email to admin/noc staff (`notifications.Message` log + `integrations/notify/`) — see §8;
   SMS/push still missing (no SMS provider chosen)
 - [ ] SNMP/OLT (V-SOL V1600D4-L/D8, ~100 OLTs, mixed firmware, capability probe), ONU alerts,
-  customer app, staff app, SMS (provider not chosen yet), customer self-pay bKash.
+  customer app, staff app, SMS (provider not chosen yet).
+- [x] Customer self-pay bKash via per-invoice pay link (`/pay/:token`) — see §8
 Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 
@@ -485,6 +486,36 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   masking, Unicode, delivery reports); customer bKash self-pay (needs a customer auth/link
   design); SNMP/OLT adapter skeleton (mock-tested only here).
 
+- Customer bKash self-pay link (Phase 2, user's choice). New `payments.PayLink` (migration
+  `payments/0003_paylink`): invoice FK PROTECT, `token_hash` (sha256, unique — **the raw token is
+  never stored**; it exists only in the URL returned once at creation), created_by, expires_at
+  (`PAY_LINK_TTL_DAYS`, default 7), revoked_at, last_used_at. Service `apps/payments/paylinks.py`:
+  `create_pay_link` (409 `not_payable` unless invoice issued/partial with amount due),
+  `get_valid_link`, `revoke`, `start_link_checkout` — amount is always recomputed server-side
+  (total − paid), never from the client; reuses an INITIATED txn for the same amount from the last
+  10 min (idempotency prefix `paylink:<pk>:`) so double clicks don't open two checkouts; settlement
+  is unchanged (verified bKash Execute/Query → `settle_payment`, allocation goes oldest-first across
+  the customer's open invoices as for any payment). Staff API: `GET/POST /api/v1/payments/pay-links/
+  [?invoice=]` (admin/billing/support; list never returns tokens), `POST .../<id>/revoke/`
+  (admin/billing); both audited. Public API (no auth, throttle scope `pay_link` 30/min):
+  `GET /api/v1/payments/public/pay/<token>/` (invoice no, customer name+code, month, total, amount
+  due, status, expiry — no phone/address), `POST .../bkash/` → `{bkash_url}`; 404 bad token, 410
+  expired/revoked, 409 nothing due, 502 bKash down. Settings `PUBLIC_APP_URL`, `PAY_LINK_TTL_DAYS`
+  (+ `.env.example`). Frontend: public routes outside `RequireAuth` — `pages/pay/{PublicShell,
+  PublicPayPage,PaymentResultPage,usePublicPay}` (`/pay/:token`, `/payment/result` = the existing
+  `BKASH_RESULT_URL`; public calls use plain fetch, never the staff JWT); `pages/invoices/
+  {PayLinksSection,usePayLinks}` on the invoice detail page (create shows the URL once + copy,
+  list with state, revoke); badge statuses expired/revoked/cancel. Tests: 79 passing (3 new in
+  `apps/payments/tests/test_paylinks.py`). Ruff/black/migrations/OpenAPI clean. Verified end-to-end
+  with Playwright against a live backend whose bKash client was swapped for a fake (temporary
+  settings, deleted after): staff creates link → customer page at 390px shows ৳500 due → pay →
+  real callback view → result page "সফল" → link now shows paid, invoice paid, bogus token shows
+  "লিংকটি সঠিক নয়", no console errors. Not built: sending the link by SMS (no provider yet) —
+  staff copy it manually for now.
+- Next suggested: SMS adapter (needs a provider; would also deliver pay links + alerts), SNMP/OLT
+  adapter skeleton (mock-tested only here), frontend leftovers (i18n file, FilterBar sheet,
+  Storybook).
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -514,7 +545,7 @@ with comment box + status dropdown + timeline), `/leads` (list+search, new/creat
 with convert-to-customer action), `/plans` (list, new/create form, detail with price-history +
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
-activate/deactivate).
+activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login).
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).

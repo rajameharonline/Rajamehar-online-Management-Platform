@@ -1,6 +1,7 @@
+from django.utils import timezone
 from rest_framework import serializers
 
-from apps.payments.models import Allocation, Payment
+from apps.payments.models import Allocation, PayLink, Payment
 
 
 class PaymentCreateSerializer(serializers.Serializer):
@@ -44,4 +45,59 @@ class BkashCreateSerializer(serializers.Serializer):
 
 class BkashCreateResponseSerializer(serializers.Serializer):
     payment = serializers.UUIDField()
+    bkash_url = serializers.URLField()
+
+
+class PayLinkCreateSerializer(serializers.Serializer):
+    invoice = serializers.UUIDField()
+
+
+class PayLinkSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    invoice = serializers.UUIDField(source="invoice.public_id", read_only=True)
+    created_by = serializers.CharField(source="created_by.username", read_only=True)
+    state = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PayLink
+        fields = [
+            "id",
+            "invoice",
+            "created_by",
+            "created_at",
+            "expires_at",
+            "revoked_at",
+            "last_used_at",
+            "state",
+        ]
+        read_only_fields = fields
+
+    def get_state(self, obj) -> str:
+        if obj.revoked_at:
+            return "revoked"
+        return "expired" if obj.expires_at <= timezone.now() else "active"
+
+
+class PayLinkCreatedSerializer(PayLinkSerializer):
+    url = serializers.CharField(read_only=True)
+
+    class Meta(PayLinkSerializer.Meta):
+        fields = PayLinkSerializer.Meta.fields + ["url"]
+        read_only_fields = fields
+
+
+class PublicInvoiceSerializer(serializers.Serializer):
+    """What an unauthenticated link holder sees: no phone, address or other invoices."""
+
+    invoice_no = serializers.CharField()
+    customer_name = serializers.CharField()
+    customer_code = serializers.CharField()
+    period_month = serializers.DateField()
+    total = serializers.DecimalField(max_digits=12, decimal_places=2)
+    amount_due = serializers.DecimalField(max_digits=12, decimal_places=2)
+    status = serializers.CharField()
+    expires_at = serializers.DateTimeField()
+
+
+class PublicCheckoutSerializer(serializers.Serializer):
     bkash_url = serializers.URLField()

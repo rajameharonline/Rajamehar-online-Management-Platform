@@ -123,7 +123,12 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 25,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"anon": "10/min", "payment": "10/min", "bkash_callback": "60/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "10/min",
+        "payment": "10/min",
+        "bkash_callback": "60/min",
+        "pay_link": "30/min",
+    },
 }
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
@@ -207,4 +212,7 @@ BKASH_BASE_URL = env("BKASH_BASE_URL", "https://tokenized.sandbox.bka.sh/v1.2.0-
 BKASH_CALLBACK_URL = env(
     "BKASH_CALLBACK_URL", "http://localhost:8000/api/v1/payments/bkash/callback/"
 )
+# Customer self-pay links: {PUBLIC_APP_URL}/pay/<token>, valid PAY_LINK_TTL_DAYS
+PUBLIC_APP_URL = env("PUBLIC_APP_URL", "http://localhost:5173")
+PAY_LINK_TTL_DAYS = int(env("PAY_LINK_TTL_DAYS", "7"))
 BKASH_RESULT_URL = env("BKASH_RESULT_URL", "http://localhost:5173/payment/result")

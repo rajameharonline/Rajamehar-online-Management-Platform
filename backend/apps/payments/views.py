@@ -11,16 +11,30 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.billing.models import Invoice
 from apps.core.services import audit
 from apps.customers.models import Customer
 from apps.payments.bkash import handle_callback, start_checkout
-from apps.payments.models import Payment
+from apps.payments.models import PayLink, Payment
+from apps.payments.paylinks import (
+    PayLinkError,
+    amount_due,
+    create_pay_link,
+    get_valid_link,
+    revoke,
+    start_link_checkout,
+)
 from apps.payments.serializers import (
     BkashCreateResponseSerializer,
     BkashCreateSerializer,
+    PayLinkCreatedSerializer,
+    PayLinkCreateSerializer,
+    PayLinkSerializer,
     PaymentCreateSerializer,
     PaymentDetailSerializer,
     PaymentSerializer,
+    PublicCheckoutSerializer,
+    PublicInvoiceSerializer,
 )
 from apps.payments.services import record_payment
 from common.permissions import ADMIN, BILLING, SUPPORT, HasRole
@@ -165,3 +179,101 @@ class BkashCallbackView(APIView):
                 result="ok" if result in ("success", "pending") else "error",
             )
         return HttpResponseRedirect(f"{settings.BKASH_RESULT_URL}?{urlencode(query)}")
+
+
+class PayLinkListCreateView(APIView):
+    """Staff: create a customer self-pay link for an invoice (the url is shown only here) or list
+    an invoice's links with `?invoice=<public_id>` (no tokens in the list)."""
+
+    permission_classes = [HasRole]
+    allowed_roles = [ADMIN, BILLING, SUPPORT]
+
+    @extend_schema(responses={200: PayLinkSerializer(many=True)})
+    def get(self, request):
+        links = PayLink.objects.select_related("invoice", "created_by").order_by("-created_at")
+        invoice = request.query_params.get("invoice")
+        links = links.filter(invoice__public_id=invoice) if invoice else links.none()
+        return Response(PayLinkSerializer(links[:50], many=True).data)
+
+    @extend_schema(request=PayLinkCreateSerializer, responses={201: PayLinkCreatedSerializer})
+    def post(self, request):
+        ser = PayLinkCreateSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        invoice = get_object_or_404(Invoice, public_id=ser.validated_data["invoice"])
+        try:
+            link, url = create_pay_link(invoice, request.user)
+        except PayLinkError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        audit(request.user, "create", "pay_link", link.public_id, {"invoice": invoice.public_id})
+        link.url = url
+        return Response(PayLinkCreatedSerializer(link).data, status=201)
+
+
+class PayLinkRevokeView(APIView):
+    permission_classes = [HasRole]
+    allowed_roles = [ADMIN, BILLING]
+
+    @extend_schema(request=None, responses={200: PayLinkSerializer})
+    def post(self, request, public_id):
+        link = get_object_or_404(PayLink, public_id=public_id)
+        revoke(link)
+        audit(request.user, "revoke", "pay_link", link.public_id, {})
+        return Response(PayLinkSerializer(link).data)
+
+
+class _PublicPayLinkBase(APIView):
+    """Unauthenticated: the token in the URL is the only credential. Rate-limited per IP."""
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "pay_link"
+
+    def _link_or_error(self, token):
+        try:
+            return get_valid_link(token), None
+        except PayLinkError as exc:
+            code = 404 if exc.code == "not_found" else 410
+            return None, Response({"detail": str(exc)}, status=code)
+
+
+class PublicPayLinkView(_PublicPayLinkBase):
+    @extend_schema(responses={200: PublicInvoiceSerializer})
+    def get(self, request, token):
+        link, error = self._link_or_error(token)
+        if error:
+            return error
+        inv = link.invoice
+        data = {
+            "invoice_no": inv.invoice_no,
+            "customer_name": inv.customer.name,
+            "customer_code": inv.customer.customer_code,
+            "period_month": inv.period_month,
+            "total": inv.total,
+            "amount_due": amount_due(inv),
+            "status": inv.status,
+            "expires_at": link.expires_at,
+        }
+        return Response(PublicInvoiceSerializer(data).data)
+
+
+class PublicPayLinkCheckoutView(_PublicPayLinkBase):
+    @extend_schema(request=None, responses={201: PublicCheckoutSerializer})
+    def post(self, request, token):
+        link, error = self._link_or_error(token)
+        if error:
+            return error
+        try:
+            txn, url = start_link_checkout(link)
+        except PayLinkError as exc:
+            return Response({"detail": str(exc)}, status=409 if exc.code == "not_payable" else 502)
+        except (BkashError, BkashTimeout):
+            return Response({"detail": "bKash এখন পাওয়া যাচ্ছে না, পরে চেষ্টা করুন"}, status=502)
+        audit(
+            None,
+            "bkash_initiate",
+            "payment",
+            txn.payment.public_id,
+            {"amount": str(txn.amount), "pay_link": link.public_id},
+        )
+        return Response({"bkash_url": url}, status=201)

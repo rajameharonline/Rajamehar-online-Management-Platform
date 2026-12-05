@@ -22,6 +22,8 @@ import CredentialsListPage from '../pages/network/CredentialsListPage';
 import DeviceDetailPage from '../pages/network/DeviceDetailPage';
 import DeviceFormPage from '../pages/network/DeviceFormPage';
 import DevicesListPage from '../pages/network/DevicesListPage';
+import PaymentResultPage from '../pages/pay/PaymentResultPage';
+import PublicPayPage from '../pages/pay/PublicPayPage';
 import PaymentDetailPage from '../pages/payments/PaymentDetailPage';
 import PaymentsListPage from '../pages/payments/PaymentsListPage';
 import PlanDetailPage from '../pages/plans/PlanDetailPage';
@@ -36,6 +38,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/pay/:token" element={<PublicPayPage />} />
+      <Route path="/payment/result" element={<PaymentResultPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route path="/" element={<DashboardPage />} />

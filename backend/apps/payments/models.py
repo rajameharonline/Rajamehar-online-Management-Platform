@@ -76,3 +76,18 @@ class GatewayTxn(TimeStampedModel):
             )
         ]
         indexes = [models.Index(fields=["status", "created_at"])]
+
+
+class PayLink(PublicIdModel, TimeStampedModel):
+    """Customer self-pay link for one invoice (no customer login). Only the SHA-256 of the token
+    is stored; the raw token is shown to staff once, at creation."""
+
+    invoice = models.ForeignKey("billing.Invoice", on_delete=models.PROTECT, related_name="+")
+    token_hash = models.CharField(max_length=64, unique=True)
+    created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="+")
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["invoice", "-created_at"])]

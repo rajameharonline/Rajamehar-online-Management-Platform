@@ -12,10 +12,14 @@ import CustomersListPage from '../pages/customers/CustomersListPage';
 import DashboardPage from '../pages/dashboard/DashboardPage';
 import InvoiceDetailPage from '../pages/invoices/InvoiceDetailPage';
 import InvoicesListPage from '../pages/invoices/InvoicesListPage';
+import LeadDetailPage from '../pages/leads/LeadDetailPage';
+import LeadFormPage from '../pages/leads/LeadFormPage';
+import LeadsListPage from '../pages/leads/LeadsListPage';
 import LoginPage from '../pages/login/LoginPage';
 import PaymentDetailPage from '../pages/payments/PaymentDetailPage';
 import PaymentsListPage from '../pages/payments/PaymentsListPage';
 import TicketDetailPage from '../pages/tickets/TicketDetailPage';
+import TicketFormPage from '../pages/tickets/TicketFormPage';
 import TicketsListPage from '../pages/tickets/TicketsListPage';
 
 export default function App() {
@@ -36,7 +40,11 @@ export default function App() {
           <Route path="/payments" element={<PaymentsListPage />} />
           <Route path="/payments/:id" element={<PaymentDetailPage />} />
           <Route path="/tickets" element={<TicketsListPage />} />
+          <Route path="/tickets/new" element={<TicketFormPage />} />
           <Route path="/tickets/:id" element={<TicketDetailPage />} />
+          <Route path="/leads" element={<LeadsListPage />} />
+          <Route path="/leads/new" element={<LeadFormPage />} />
+          <Route path="/leads/:id" element={<LeadDetailPage />} />
         </Route>
       </Route>
     </Routes>

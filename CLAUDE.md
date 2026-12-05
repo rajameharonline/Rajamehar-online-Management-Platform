@@ -116,7 +116,7 @@ Phase 1 – MVP
   devices, credentials, staff, device sync) via `common.audit_mixin.AuditedMixin`
 - [x] Web UI started: login, dashboard, customers (list/detail/form), connections
   (list/detail+actions, new/create form), invoices (list+detail), payments (list+detail),
-  tickets (list/detail) — see §10
+  tickets (list/detail+create form), leads (list/detail+create form, convert action) — see §10
 - [ ] Django admin registrations for all models
 - [ ] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
 - [ ] docker-compose: FreeRADIUS DB + schema; `suspended` group (Auth-Type Reject) + plan groups
@@ -172,6 +172,20 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   (login → invoice detail shows line items → payment detail shows allocated invoice → link back
   to invoice detail), no console errors.
 - Next suggested: ticket create form, lead pages per §10.
+- Built ticket create form + lead pages (list/create/detail with convert). Backend:
+  `crm.selectors.leads_queryset` (search by name/phone, used by `LeadViewSet.get_queryset`);
+  no other backend change needed (ticket create, lead create/convert endpoints already existed).
+  Frontend: `pages/tickets/{TicketForm,TicketFormPage,useCreateTicket}`, new
+  `hooks/useTicketCategories.ts`, new `Textarea` export in `components/ui/FormField.tsx`; new
+  `pages/leads/{LeadsListPage,LeadForm,LeadFormPage,LeadDetailPage,useLead}`; added lead/ticket
+  statuses to `StatusBadge`'s central `STATUS_MAP`; moved `Ticket`/`TicketEvent`/`TicketCategory`/
+  `Lead` types out of `types/index.ts` into new `types/crm.ts` (index.ts was at the 150-line
+  eslint limit); added "লিড" to the sidebar. New regression test
+  `test_lead_list_searchable_by_name_or_phone`. Tests: 63 passing. Verified end-to-end with
+  Playwright (ticket create → detail timeline; lead create → convert → status badge updates),
+  no console errors.
+- Next suggested: network device/credential pages (admin), staff/role management page, plan
+  management page per §10.
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
@@ -197,8 +211,9 @@ Design system (PRD §12, tokens in `tailwind.config.js` matching §12.5.1 exactl
 Built: `/login`, `/` (dashboard, 4 StatCards), `/customers` (list+search, new, detail with
 তথ্য/বিল/সংযোগ/টিকেট tabs), `/connections` (list, new/create form, detail with
 activate/suspend/disconnect via ConfirmDialog+reason, MAC list), `/invoices` (list, detail with
-line items), `/payments` (list, detail with allocated invoices), `/tickets` (list, detail with
-comment box + status dropdown + timeline).
+line items), `/payments` (list, detail with allocated invoices), `/tickets` (list, new/create form, detail
+with comment box + status dropdown + timeline), `/leads` (list+search, new/create form, detail
+with convert-to-customer action).
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).
@@ -206,9 +221,16 @@ Invoice/payment detail pages: `InvoiceSerializer` now nests `lines` (+`connectio
 `PaymentDetailView`/`PaymentDetailSerializer` (`GET /api/v1/payments/<public_id>/`) nests
 `allocations` (invoice + amount) and `received_by`. List pages link `invoice_no`/`paid_at` to the
 detail routes `/invoices/:id`, `/payments/:id`. Verified end-to-end with Playwright.
+Ticket create form (`/tickets/new`): `pages/tickets/TicketForm.tsx`+`useCreateTicket.ts`, uses
+`CustomerPicker` + new `hooks/useTicketCategories.ts` + new `components/ui/FormField.tsx`
+`Textarea` export. Lead pages: `/leads` list (search by name/phone — backend
+`crm.selectors.leads_queryset` added), `/leads/new` create form, `/leads/:id` detail with a
+convert-to-customer action (`CustomerPicker` + `POST .../convert/`). Lead/TicketCategory/Ticket
+types moved to `types/crm.ts` (kept `types/index.ts` under the 150-line file limit). Verified
+end-to-end with Playwright: ticket create → detail timeline shows the body as the first comment;
+lead create → convert → status badge flips to "রূপান্তরিত".
 
 NOT built yet (do these next, in roughly this order):
-- Ticket create form, lead pages
 - Network device/credential pages (admin), staff/role management page
 - Plan management page (plans + price history)
 - Bengali i18n file (text is inline Bengali in components right now, not centralized —

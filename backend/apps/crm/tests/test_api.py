@@ -107,6 +107,19 @@ def test_filters_and_role_access(support, customer, category):
     )
 
 
+def test_lead_list_searchable_by_name_or_phone(support):
+    client, _ = support
+    client.post(
+        "/api/v1/crm/leads/", {"name": "Karim Sheikh", "phone": "01911111111"}, format="json"
+    )
+    client.post(
+        "/api/v1/crm/leads/", {"name": "Rahim Uddin", "phone": "01822222222"}, format="json"
+    )
+    assert client.get("/api/v1/crm/leads/?search=Karim").json()["count"] == 1
+    assert client.get("/api/v1/crm/leads/?search=01822222222").json()["count"] == 1
+    assert client.get("/api/v1/crm/leads/").json()["count"] == 2
+
+
 def test_lead_conversion(support, customer):
     client, _ = support
     r = client.post("/api/v1/crm/leads/", {"name": "New Lead", "phone": "018"}, format="json")

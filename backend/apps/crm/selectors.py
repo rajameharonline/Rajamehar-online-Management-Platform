@@ -1,4 +1,15 @@
-from apps.crm.models import Ticket
+from django.db import models
+
+from apps.crm.models import Lead, Ticket
+
+
+def leads_queryset(search: str = "", status: str = ""):
+    qs = Lead.objects.select_related("zone", "assigned_to").order_by("-created_at")
+    if search:
+        qs = qs.filter(models.Q(name__icontains=search) | models.Q(phone__icontains=search))
+    if status:
+        qs = qs.filter(status=status)
+    return qs
 
 
 def tickets_queryset(

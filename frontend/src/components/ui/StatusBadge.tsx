@@ -32,6 +32,10 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   high: { label: 'উচ্চ', tone: 'warning' },
   critical: { label: 'সংকটজনক', tone: 'danger' },
   synced: { label: 'সিঙ্ক হয়েছে', tone: 'success' },
+  new: { label: 'নতুন', tone: 'info' },
+  surveyed: { label: 'জরিপ হয়েছে', tone: 'warning' },
+  converted: { label: 'রূপান্তরিত', tone: 'success' },
+  rejected: { label: 'প্রত্যাখ্যাত', tone: 'danger' },
 };
 
 export default function StatusBadge({ status }: { status: string }) {

@@ -6,8 +6,8 @@ from rest_framework.response import Response
 
 from apps.connections.models import Connection
 from apps.core.services import audit
-from apps.crm.models import Lead, SlaPolicy, TicketCategory
-from apps.crm.selectors import tickets_queryset
+from apps.crm.models import SlaPolicy, TicketCategory
+from apps.crm.selectors import leads_queryset, tickets_queryset
 from apps.crm.serializers import (
     AssignSerializer,
     CommentSerializer,
@@ -142,11 +142,14 @@ class TicketViewSet(viewsets.ModelViewSet):
 
 
 class LeadViewSet(viewsets.ModelViewSet):
-    queryset = Lead.objects.select_related("zone", "assigned_to").order_by("-created_at")
     serializer_class = LeadSerializer
     permission_classes = [HasRole]
     allowed_roles = STAFF_ROLES
     http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self):
+        p = self.request.query_params
+        return leads_queryset(p.get("search", ""), p.get("status", ""))
 
     @extend_schema(request=ConvertLeadSerializer, responses={200: LeadSerializer})
     @action(detail=True, methods=["post"])

@@ -110,25 +110,4 @@ export interface Payment {
   allocations?: Allocation[];
 }
 
-export interface TicketEvent {
-  id: number;
-  event_type: 'comment' | 'status' | 'assign' | 'call';
-  body: string;
-  actor: string | null;
-  created_at: string;
-}
-
-export interface Ticket {
-  id: string;
-  ticket_no: string;
-  customer: string;
-  connection: string | null;
-  category: number;
-  priority: TicketPriority;
-  status: TicketStatus;
-  assigned_to: string | null;
-  sla_due_at: string | null;
-  opened_at: string;
-  closed_at: string | null;
-  events: TicketEvent[];
-}
+export * from './crm';

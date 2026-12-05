@@ -11,6 +11,7 @@ const LINKS: { to: string; label: string; roles?: Role[] }[] = [
   { to: '/invoices', label: 'ইনভয়েস', roles: ['admin', 'billing', 'support'] },
   { to: '/payments', label: 'পেমেন্ট', roles: ['admin', 'billing'] },
   { to: '/tickets', label: 'টিকেট' },
+  { to: '/leads', label: 'লিড', roles: ['admin', 'billing', 'support', 'noc'] },
 ];
 
 export default function Sidebar() {

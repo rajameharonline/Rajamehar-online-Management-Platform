@@ -1,22 +1,34 @@
-/** Ticket create/detail pages are not built yet (see CLAUDE.md); this list is read-only for now. */
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import PageHeader from '../../components/layout/PageHeader';
 import FilterBar from '../../components/table/FilterBar';
 import Pagination from '../../components/table/Pagination';
 import DataTable from '../../components/table/DataTable';
+import Button from '../../components/ui/Button';
+import Icon from '../../components/ui/Icon';
 import { DateText } from '../../components/ui/format';
+import PermissionGate from '../../components/ui/PermissionGate';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { usePaginatedQuery } from '../../hooks/usePaginatedQuery';
 import type { Ticket } from '../../types';
 
 export default function TicketsListPage() {
+  const navigate = useNavigate();
   const { rows, count, isLoading, error, page, setPage, search, setSearch } =
     usePaginatedQuery<Ticket>('tickets', '/crm/tickets/');
 
   return (
     <div>
-      <PageHeader title="টিকেট" />
+      <PageHeader
+        title="টিকেট"
+        actions={
+          <PermissionGate roles={['admin', 'billing', 'support', 'noc']}>
+            <Button leftIcon={<Icon name="plus" size={16} />} onClick={() => navigate('/tickets/new')}>
+              নতুন টিকেট
+            </Button>
+          </PermissionGate>
+        }
+      />
       <FilterBar search={search} onSearchChange={setSearch} />
       <DataTable
         columns={[

@@ -4,6 +4,7 @@ import PageHeader from '../../components/layout/PageHeader';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import { DateText } from '../../components/ui/format';
 import StatusBadge from '../../components/ui/StatusBadge';
+import OltPortsSection from './OltPortsSection';
 import { useDevice } from './useDevice';
 
 export default function DeviceDetailPage() {
@@ -44,7 +45,14 @@ export default function DeviceDetailPage() {
           <div className="text-xs text-navy/50">শেষ চেক</div>
           <DateText value={device.health_checked_at} />
         </div>
+        {device.type === 'olt' && (
+          <div>
+            <div className="text-xs text-navy/50">পোলিং</div>
+            <div className="font-medium">{device.polling_method || '—'}</div>
+          </div>
+        )}
       </div>
+      {device.type === 'olt' && <OltPortsSection deviceId={device.id} />}
     </div>
   );
 }

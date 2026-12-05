@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.monitoring.models import Alert, DeviceHealth, DeviceStatusLog, RadiusSession
+from apps.monitoring.models import Alert, DeviceHealth, DeviceStatusLog, OnuSignalLog, RadiusSession
 from common.admin import ReadOnlyAdminMixin
 
 
@@ -28,3 +28,9 @@ class DeviceStatusLogAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
 class AlertAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     list_display = ["device", "kind", "severity", "opened_at", "resolved_at", "ack_by"]
     list_filter = ["kind", "severity"]
+
+
+@admin.register(OnuSignalLog)
+class OnuSignalLogAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ["onu", "sampled_at", "rx_power_dbm", "tx_power_dbm", "status"]
+    list_filter = ["status"]

@@ -40,12 +40,16 @@ class Alert(models.Model):
 
     class Kind(models.TextChoices):
         DEVICE_DOWN = "device_down"
+        ONU_LOW_SIGNAL = "onu_low_signal"
 
     class Severity(models.TextChoices):
         WARNING = "warning"
         CRITICAL = "critical"
 
     device = models.ForeignKey("network.Device", on_delete=models.PROTECT, related_name="alerts")
+    onu = models.ForeignKey(
+        "network.Onu", null=True, blank=True, on_delete=models.PROTECT, related_name="alerts"
+    )
     kind = models.CharField(max_length=20, choices=Kind.choices)
     severity = models.CharField(max_length=10, choices=Severity.choices)
     message = models.CharField(max_length=300)
@@ -60,9 +64,14 @@ class Alert(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["device", "kind"],
-                condition=models.Q(resolved_at__isnull=True),
+                condition=models.Q(resolved_at__isnull=True, onu__isnull=True),
                 name="uniq_open_alert",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["onu", "kind"],
+                condition=models.Q(resolved_at__isnull=True, onu__isnull=False),
+                name="uniq_open_onu_alert",
+            ),
         ]
         indexes = [
             models.Index(
@@ -71,6 +80,21 @@ class Alert(models.Model):
                 name="alert_open_idx",
             )
         ]
+
+
+class OnuSignalLog(AppendOnlyModel):
+    """PRD §10 monitoring_onu_signal_log. Deviation (like DeviceStatusLog): one sample per ONU at
+    most every ONU_SIGNAL_LOG_MINUTES plus every status change, not every poll — ~10k ONUs polled
+    every 5 min would be ~3M rows/day before Phase 4 partitioning exists."""
+
+    onu = models.ForeignKey("network.Onu", on_delete=models.PROTECT, related_name="signal_logs")
+    sampled_at = models.DateTimeField()
+    rx_power_dbm = models.DecimalField(max_digits=5, decimal_places=2, null=True)
+    tx_power_dbm = models.DecimalField(max_digits=5, decimal_places=2, null=True)
+    status = models.CharField(max_length=10)
+
+    class Meta:
+        indexes = [models.Index(fields=["onu", "-sampled_at"])]
 
 
 class RadiusSession(TimeStampedModel):

@@ -44,6 +44,8 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   down: { label: 'বন্ধ', tone: 'danger' },
   unknown: { label: 'অজানা', tone: 'neutral' },
   warning: { label: 'সতর্কতা', tone: 'warning' },
+  signal_ok: { label: 'সিগন্যাল ভালো', tone: 'success' },
+  signal_low: { label: 'দুর্বল সিগন্যাল', tone: 'warning' },
   expired: { label: 'মেয়াদোত্তীর্ণ', tone: 'neutral' },
   revoked: { label: 'বাতিলকৃত', tone: 'neutral' },
   cancel: { label: 'বাতিল', tone: 'neutral' },

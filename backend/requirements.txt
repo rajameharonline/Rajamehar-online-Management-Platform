@@ -11,3 +11,4 @@ librouteros>=4.2
 pyrad>=2.4
 cryptography>=43.0
 requests>=2.32
+pysnmp>=7.1,<8

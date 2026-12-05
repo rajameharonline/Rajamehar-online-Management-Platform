@@ -179,6 +179,12 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "noc@localhost")
 DEVICE_HEALTH_INTERVAL_SECONDS = int(env("DEVICE_HEALTH_INTERVAL_SECONDS", "30"))
 DEVICE_DOWN_AFTER_FAILURES = int(env("DEVICE_DOWN_AFTER_FAILURES", "2"))
 DEVICE_HEALTH_PROBE = "integrations.health.tcp_probe"
+# OLT/ONU polling (PRD §5.2). SNMP v2c community comes from the device's credential ref.
+OLT_POLL_INTERVAL_SECONDS = int(env("OLT_POLL_INTERVAL_SECONDS", "300"))
+OLT_SNMP_PORT = int(env("OLT_SNMP_PORT", "161"))
+OLT_SNMP_CLIENT = "integrations.olt.snmp.SnmpClient"
+ONU_LOW_RX_DBM = float(env("ONU_LOW_RX_DBM", "-27"))
+ONU_SIGNAL_LOG_MINUTES = int(env("ONU_SIGNAL_LOG_MINUTES", "60"))
 CELERY_BEAT_SCHEDULE["check-devices"] = {
     "task": "apps.monitoring.tasks.check_devices_task",
     "schedule": timedelta(seconds=DEVICE_HEALTH_INTERVAL_SECONDS),
@@ -188,6 +194,11 @@ CELERY_BEAT_SCHEDULE["check-devices"] = {
 CELERY_BEAT_SCHEDULE["sync-radius-sessions"] = {
     "task": "apps.monitoring.tasks.sync_radius_sessions_task",
     "schedule": crontab(minute="*/5"),
+}
+CELERY_BEAT_SCHEDULE["poll-olts"] = {
+    "task": "apps.monitoring.tasks.poll_olts_task",
+    "schedule": timedelta(seconds=OLT_POLL_INTERVAL_SECONDS),
+    "options": {"expires": OLT_POLL_INTERVAL_SECONDS},
 }
 CELERY_TIMEZONE = TIME_ZONE
 

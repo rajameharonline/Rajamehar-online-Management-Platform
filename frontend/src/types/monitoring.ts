@@ -19,7 +19,9 @@ export interface Alert {
   device: string;
   device_name: string;
   device_ip: string;
-  kind: 'device_down';
+  onu: string | null;
+  onu_serial: string | null;
+  kind: 'device_down' | 'onu_low_signal';
   severity: 'warning' | 'critical';
   message: string;
   opened_at: string;

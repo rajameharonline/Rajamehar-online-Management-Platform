@@ -22,6 +22,8 @@ import CredentialsListPage from '../pages/network/CredentialsListPage';
 import DeviceDetailPage from '../pages/network/DeviceDetailPage';
 import DeviceFormPage from '../pages/network/DeviceFormPage';
 import DevicesListPage from '../pages/network/DevicesListPage';
+import OnuDetailPage from '../pages/network/onus/OnuDetailPage';
+import OnusListPage from '../pages/network/onus/OnusListPage';
 import PaymentResultPage from '../pages/pay/PaymentResultPage';
 import PublicPayPage from '../pages/pay/PublicPayPage';
 import PaymentDetailPage from '../pages/payments/PaymentDetailPage';
@@ -65,6 +67,8 @@ export default function App() {
           <Route path="/network/devices" element={<DevicesListPage />} />
           <Route path="/network/devices/new" element={<DeviceFormPage />} />
           <Route path="/network/devices/:id" element={<DeviceDetailPage />} />
+          <Route path="/network/onus" element={<OnusListPage />} />
+          <Route path="/network/onus/:id" element={<OnuDetailPage />} />
           <Route path="/network/credentials" element={<CredentialsListPage />} />
           <Route path="/staff" element={<StaffListPage />} />
           <Route path="/monitoring/alerts" element={<AlertsListPage />} />

@@ -128,8 +128,11 @@ Phase 2
 - [x] Device health check + alerts (TCP probe every 30 s, down after 2 failures, ack) — see §8
 - [x] Alert email to admin/noc staff (`notifications.Message` log + `integrations/notify/`) — see §8;
   SMS/push still missing (no SMS provider chosen)
-- [ ] SNMP/OLT (V-SOL V1600D4-L/D8, ~100 OLTs, mixed firmware, capability probe), ONU alerts,
-  customer app, staff app, SMS (provider not chosen yet).
+- [x] OLT/ONU polling skeleton: SNMP v2c adapter + capability probe, ONU table, PON counts,
+  signal log, low-signal alerts, ONU↔connection binding — see §8. **OIDs unverified** (no real OLT)
+- [ ] Verify V-SOL OIDs on a real V1600D4-L/D8 per firmware; CLI (SSH/Telnet) adapter fallback;
+  SNMP v3; mass-outage detection per PON (P1)
+- [ ] customer app, staff app, SMS (provider not chosen yet).
 - [x] Customer self-pay bKash via per-invoice pay link (`/pay/:token`) — see §8
 Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
@@ -516,6 +519,52 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   adapter skeleton (mock-tested only here), frontend leftovers (i18n file, FilterBar sheet,
   Storybook).
 
+- OLT/ONU polling (Phase 2, user's choice "OLT/SNMP skeleton"). Models (migrations
+  `network/0002`, `monitoring/0003`): `Device.polling_method` (snmp/cli/api, set by the probe),
+  `network.OltPort` (device, port_no, pon/uplink, max_onu; unique(device, port_no)),
+  `network.Onu` (PRD network_onu: serial unique, olt_port/onu_index nullable = not currently seen,
+  unique(olt_port, onu_index); mac normalised; status unknown/online/offline; rx/tx dBm Decimal;
+  connection FK nullable — **set only by staff**, never auto-matched), `monitoring.OnuSignalLog`
+  (AppendOnly; **deviation**: one sample per ONU per `ONU_SIGNAL_LOG_MINUTES` (60) + every status
+  change, not every poll), `Alert.onu` + kind `onu_low_signal` (constraints: one open alert per
+  device+kind when onu is null, per onu+kind otherwise). Adapter `integrations/olt/`: `snmp.py`
+  (`SnmpClient`, pysnmp 7 asyncio wrapped in `asyncio.run`, GET + bounded bulk walk, all failures →
+  `OltError`, a `DeviceUnavailable`; community never in messages; new dep `pysnmp>=7.1,<8`),
+  `profiles.py` (OID profiles; `vsol-epon` picked by sysObjectID prefix `1.3.6.1.4.1.37950` AND a
+  successful test walk of its serial column; **its column OIDs are placeholders, not confirmed on
+  a real V1600D — fix after an snmpwalk, or override with env `OLT_SNMP_PROFILES`**), `__init__.py`
+  (`client_for` reads `{"community"}` from the device's credential ref via `get_credential`;
+  `probe`, `read_onus`, `parse_power` — decimal string = dBm, bare int × `power_scale`, values
+  outside −50..10 (e.g. −65535 "no reading") → null; hex OctetStrings decoded). Service
+  `apps/monitoring/olt.py`: `poll_olt(device)` inside `device_session` (per-OLT lock + breaker);
+  unsupported firmware → `polling_method=cli` + ONUs unknown; any failure → that OLT's ONUs
+  `unknown` with last readings kept (PRD §5.3); success → `apply_readings`: upsert ports/ONUs by
+  serial, frees a slot when another serial now occupies it (swap-safe), ONUs missing from a good
+  read → unknown, low-signal alert below `ONU_LOW_RX_DBM` (−27) resolved only at ≥ threshold+1 dB
+  (hysteresis), audited `alert_open/alert_resolve` entity onu; ONU alerts are **not emailed**
+  (would flood staff; only device_down emails). Beat `poll_olts_task` every
+  `OLT_POLL_INTERVAL_SECONDS` (300) fans out one `poll_olt_task` per active OLT (expires = interval).
+  API: `/api/v1/network/onus/` (list/retrieve/PATCH `connection` only, `?device=&port=&status=
+  &connection=&signal=low&search=` serial/mac/pppoe; roles admin/noc/support; audited) + `signal`
+  action (last 200 samples); `/api/v1/network/olt-ports/?device=` (online/total per PON);
+  `POST /network/devices/<id>/poll/` (admin/noc, 409 if not an OLT, audited); `?search=` added to
+  `/connections/` (pppoe/customer name/code — used by the binding picker). Settings + `.env.example`:
+  `OLT_POLL_INTERVAL_SECONDS`, `OLT_SNMP_PORT`, `ONU_LOW_RX_DBM`, `ONU_SIGNAL_LOG_MINUTES`.
+  Frontend: `pages/network/onus/{OnusListPage,OnuDetailPage,onuColumns,useOnus}` (`/network/onus`
+  with সব/অফলাইন/দুর্বল সিগন্যাল/অজানা tabs + `?device=`; detail with connection bind/unbind via new
+  `components/ui/ConnectionPicker.tsx` and signal history), `pages/network/OltPortsSection.tsx` on
+  OLT device detail (PON online/total, "এখনই পোল করুন"), `DbmText` in format.tsx, `signal` icon,
+  sidebar "ONU", badges signal_ok/signal_low, ONU serial link on alerts. Tests: 86 passing (7 new in
+  `apps/monitoring/tests/test_olt.py`, fake SNMP agent). Ruff/black/migrations/OpenAPI clean.
+  Real `SnmpClient` checked only against a closed port (timeouts → `OltError` in ~0.7 s; pysnmp API
+  calls valid) — starting an snmpsim agent was blocked in this sandbox, and no real OLT exists here.
+  Verified end-to-end with Playwright (temporary settings with a fake SNMP client, deleted after):
+  OLT detail → poll now → PON1 2/2, PON2 0/1 → ONU list low-signal tab shows the −28.60 dBm ONU →
+  bind to connection `rahim` / unbind → signal history → alert listed with ONU serial; 390px card
+  view; no console errors.
+- Next suggested: run `snmpwalk` on one real V-SOL OLT per firmware and fix `profiles.py`; CLI
+  adapter fallback; PON mass-outage incident (P1); SMS adapter (needs a provider).
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -545,7 +594,8 @@ with comment box + status dropdown + timeline), `/leads` (list+search, new/creat
 with convert-to-customer action), `/plans` (list, new/create form, detail with price-history +
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
-activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login).
+activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login), `/network/onus` (list,
+detail with connection binding + signal history), PON ports on OLT device detail.
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).

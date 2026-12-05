@@ -11,7 +11,7 @@ def sessions_queryset(params):
 
 
 def alerts_queryset(params):
-    qs = Alert.objects.select_related("device", "ack_by").order_by("-opened_at", "-id")
+    qs = Alert.objects.select_related("device", "ack_by", "onu").order_by("-opened_at", "-id")
     if params.get("open") in ("true", "1"):
         qs = qs.filter(resolved_at__isnull=True)
     if params.get("device"):

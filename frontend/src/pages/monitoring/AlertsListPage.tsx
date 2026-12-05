@@ -49,9 +49,16 @@ export default function AlertsListPage() {
             label: 'ডিভাইস',
             priority: 1,
             cell: (r) => (
-              <Link to={`/network/devices/${r.device}`} className="text-primary hover:underline">
-                {r.device_name}
-              </Link>
+              <span>
+                <Link to={`/network/devices/${r.device}`} className="text-primary hover:underline">
+                  {r.device_name}
+                </Link>
+                {r.onu && (
+                  <Link to={`/network/onus/${r.onu}`} className="ml-2 font-mono text-xs text-primary hover:underline">
+                    {r.onu_serial}
+                  </Link>
+                )}
+              </span>
             ),
           },
           { key: 'severity', label: 'মাত্রা', priority: 1, cell: (r) => <StatusBadge status={r.severity} /> },

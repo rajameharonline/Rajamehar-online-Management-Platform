@@ -23,6 +23,7 @@ export interface Device {
   radius_credential: number | null;
   is_active: boolean;
   last_seen: string | null;
+  polling_method: '' | 'snmp' | 'cli' | 'api';
   health_status: 'unknown' | 'up' | 'down';
   health_latency_ms: number | null;
   health_checked_at: string | null;

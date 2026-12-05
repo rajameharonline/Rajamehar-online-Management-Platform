@@ -1,4 +1,5 @@
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -38,6 +39,13 @@ class ConnectionViewSet(AuditedMixin, viewsets.ModelViewSet):
             qs = qs.filter(status=p["status"])
         if p.get("customer"):
             qs = qs.filter(customer__public_id=p["customer"])
+        if p.get("search"):
+            term = p["search"].strip()
+            qs = qs.filter(
+                Q(pppoe_username__icontains=term)
+                | Q(customer__name__icontains=term)
+                | Q(customer__customer_code__icontains=term)
+            )
         return qs
 
     def perform_update(self, serializer):

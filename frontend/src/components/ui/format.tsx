@@ -24,3 +24,9 @@ export function BytesText({ value }: { value: number }) {
 export function MacText({ value }: { value: string }) {
   return <span className="font-mono text-xs">{value}</span>;
 }
+
+/** Optical power in dBm; "—" when the OLT gave no reading. */
+export function DbmText({ value }: { value: string | null }) {
+  if (value === null) return <span className="text-navy/40">—</span>;
+  return <span className="tabular-nums">{Number(value).toFixed(2)} dBm</span>;
+}

@@ -32,6 +32,8 @@ class AlertSerializer(serializers.ModelSerializer):
     device_name = serializers.CharField(source="device.name", read_only=True)
     device_ip = serializers.CharField(source="device.mgmt_ip", read_only=True)
     ack_by = serializers.CharField(source="ack_by.username", read_only=True, default=None)
+    onu = serializers.UUIDField(source="onu.public_id", read_only=True, default=None)
+    onu_serial = serializers.CharField(source="onu.serial", read_only=True, default=None)
 
     class Meta:
         model = Alert
@@ -40,6 +42,8 @@ class AlertSerializer(serializers.ModelSerializer):
             "device",
             "device_name",
             "device_ip",
+            "onu",
+            "onu_serial",
             "kind",
             "severity",
             "message",

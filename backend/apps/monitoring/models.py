@@ -2,7 +2,75 @@
 
 from django.db import models
 
-from common.models import TimeStampedModel
+from common.models import AppendOnlyModel, TimeStampedModel
+
+
+class DeviceHealth(models.Model):
+    """Latest probe state per device (one row, updated every check)."""
+
+    class Status(models.TextChoices):
+        UNKNOWN = "unknown"
+        UP = "up"
+        DOWN = "down"
+
+    device = models.OneToOneField("network.Device", on_delete=models.CASCADE, related_name="health")
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.UNKNOWN)
+    consecutive_failures = models.PositiveIntegerField(default=0)
+    latency_ms = models.PositiveIntegerField(null=True, blank=True)
+    last_error = models.CharField(max_length=200, blank=True)
+    last_checked_at = models.DateTimeField(null=True, blank=True)
+
+
+class DeviceStatusLog(AppendOnlyModel):
+    """PRD §10 monitoring_device_status_log. Only status transitions are stored (not every 30 s
+    check) so the table stays small until partitioning (Phase 4) exists."""
+
+    device = models.ForeignKey("network.Device", on_delete=models.PROTECT, related_name="+")
+    checked_at = models.DateTimeField()
+    is_up = models.BooleanField()
+    latency_ms = models.PositiveIntegerField(null=True, blank=True)
+    error = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["device", "-checked_at"])]
+
+
+class Alert(models.Model):
+    """PRD §10 monitoring_alert. At most one open alert per (device, kind)."""
+
+    class Kind(models.TextChoices):
+        DEVICE_DOWN = "device_down"
+
+    class Severity(models.TextChoices):
+        WARNING = "warning"
+        CRITICAL = "critical"
+
+    device = models.ForeignKey("network.Device", on_delete=models.PROTECT, related_name="alerts")
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    severity = models.CharField(max_length=10, choices=Severity.choices)
+    message = models.CharField(max_length=300)
+    opened_at = models.DateTimeField()
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    ack_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    ack_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["device", "kind"],
+                condition=models.Q(resolved_at__isnull=True),
+                name="uniq_open_alert",
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=["-opened_at"],
+                condition=models.Q(resolved_at__isnull=True),
+                name="alert_open_idx",
+            )
+        ]
 
 
 class RadiusSession(TimeStampedModel):

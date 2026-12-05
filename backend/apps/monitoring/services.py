@@ -4,13 +4,19 @@ itself. Connections with no registered MAC are not flagged (nothing to compare a
 
 from collections import defaultdict
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 
+from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
+from django.utils.module_loading import import_string
 
 from apps.connections.models import Connection, ConnectionMac
 from apps.core.services import audit
-from apps.monitoring.models import RadiusSession
+from apps.monitoring.models import Alert, DeviceHealth, DeviceStatusLog, RadiusSession
+from apps.network.models import Device
 from common.mac import normalize_mac
+from integrations.health import ProbeResult
 from integrations.radius.accounting import AccountingSession
 
 
@@ -82,3 +88,97 @@ def sync_radius_sessions(sessions: Iterable[AccountingSession]) -> dict:
                 },
             )
     return {"synced": synced, "flagged": flagged}
+
+
+# --- Device health (PRD §5.2: poll every 30 s, alert within 2 min) ---------------------------
+
+
+def _safe_probe(probe, device) -> ProbeResult:
+    try:
+        return probe(device.mgmt_ip, device.api_port)
+    except Exception as exc:  # a broken probe must not stop the other devices' checks
+        return ProbeResult(False, error=f"probe error: {type(exc).__name__}"[:200])
+
+
+def check_devices(probe=None) -> dict:
+    """Probe every active device in parallel (a slow/dead device costs one timeout, not the
+    whole run), then record results. A device is marked down only after
+    DEVICE_DOWN_AFTER_FAILURES consecutive failures, so one dropped probe doesn't page anyone."""
+    probe = probe or import_string(settings.DEVICE_HEALTH_PROBE)
+    devices = list(Device.objects.filter(is_active=True, deleted_at__isnull=True))
+    if not devices:
+        return {"checked": 0, "opened": 0, "resolved": 0}
+    with ThreadPoolExecutor(max_workers=min(32, len(devices))) as pool:
+        results = list(pool.map(lambda d: _safe_probe(probe, d), devices))
+    now = timezone.now()
+    opened = resolved = 0
+    for device, result in zip(devices, results, strict=True):
+        change = _record_probe(device, result, now)
+        opened += change == "opened"
+        resolved += change == "resolved"
+    return {"checked": len(devices), "opened": opened, "resolved": resolved}
+
+
+@transaction.atomic
+def _record_probe(device: Device, result: ProbeResult, now) -> str:
+    health, _ = DeviceHealth.objects.select_for_update().get_or_create(device=device)
+    prev = health.status
+    health.consecutive_failures = 0 if result.is_up else health.consecutive_failures + 1
+    if result.is_up:
+        new = DeviceHealth.Status.UP
+    elif health.consecutive_failures >= settings.DEVICE_DOWN_AFTER_FAILURES:
+        new = DeviceHealth.Status.DOWN
+    else:
+        new = prev  # single failure: keep the last known status
+    health.status = new
+    health.latency_ms = result.latency_ms
+    health.last_error = result.error
+    health.last_checked_at = now
+    health.save()
+    if result.is_up:
+        Device.objects.filter(pk=device.pk).update(last_seen=now)
+    if new == prev or new == DeviceHealth.Status.UNKNOWN:
+        return ""
+    DeviceStatusLog.objects.create(
+        device=device,
+        checked_at=now,
+        is_up=new == DeviceHealth.Status.UP,
+        latency_ms=result.latency_ms,
+        error=result.error,
+    )
+    if new == DeviceHealth.Status.DOWN:
+        alert, created = Alert.objects.get_or_create(
+            device=device,
+            kind=Alert.Kind.DEVICE_DOWN,
+            resolved_at=None,
+            defaults={
+                "severity": Alert.Severity.CRITICAL,
+                "message": f"{device.name} ({device.mgmt_ip}) সাড়া দিচ্ছে না: {result.error}"[
+                    :300
+                ],
+                "opened_at": now,
+            },
+        )
+        if created:
+            audit(None, "alert_open", "device", device.public_id, {"alert": alert.pk})
+            return "opened"
+        return ""
+    if prev == DeviceHealth.Status.DOWN:
+        n = Alert.objects.filter(
+            device=device, kind=Alert.Kind.DEVICE_DOWN, resolved_at__isnull=True
+        ).update(resolved_at=now)
+        if n:
+            audit(None, "alert_resolve", "device", device.public_id, {})
+            return "resolved"
+    return ""
+
+
+@transaction.atomic
+def acknowledge_alert(alert: Alert, user) -> Alert:
+    alert = Alert.objects.select_for_update().get(pk=alert.pk)
+    if alert.ack_at:
+        raise ValueError("Alert already acknowledged")
+    alert.ack_by = user
+    alert.ack_at = timezone.now()
+    alert.save(update_fields=["ack_by", "ack_at"])
+    return alert

@@ -40,6 +40,10 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   offline: { label: 'অফলাইন', tone: 'neutral' },
   mac_mismatch: { label: 'MAC মিসম্যাচ', tone: 'danger' },
   mac_ok: { label: 'MAC ঠিক আছে', tone: 'success' },
+  up: { label: 'চালু', tone: 'success' },
+  down: { label: 'বন্ধ', tone: 'danger' },
+  unknown: { label: 'অজানা', tone: 'neutral' },
+  warning: { label: 'সতর্কতা', tone: 'warning' },
 };
 
 export default function StatusBadge({ status }: { status: string }) {

@@ -42,6 +42,7 @@ export default function DevicesListPage() {
             ),
           },
           { key: 'is_active', label: 'অবস্থা', priority: 1, cell: (r) => <StatusBadge status={r.is_active ? 'active' : 'suspended'} /> },
+          { key: 'health_status', label: 'হেলথ', priority: 1, cell: (r) => <StatusBadge status={r.health_status} /> },
           { key: 'mgmt_ip', label: 'IP', priority: 2 },
           { key: 'type', label: 'ধরন', priority: 3 },
         ]}

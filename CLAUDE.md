@@ -125,7 +125,9 @@ Phase 1 – MVP
 - [ ] Verify on real hardware/sandbox: MikroTik staging router, FreeRADIUS, bKash sandbox
 Phase 2
 - [x] MAC-mismatch flagging (RADIUS accounting → `monitoring.RadiusSession`, PRD §5.2) — see §8
-- [ ] SNMP/OLT (V-SOL V1600D4-L/D8, ~100 OLTs, mixed firmware, capability probe), alerts,
+- [x] Device health check + alerts (TCP probe every 30 s, down after 2 failures, ack) — see §8;
+  alert delivery by SMS/push/email still missing (no provider chosen)
+- [ ] SNMP/OLT (V-SOL V1600D4-L/D8, ~100 OLTs, mixed firmware, capability probe), ONU alerts,
   customer app, staff app, SMS (provider not chosen yet), customer self-pay bKash.
 Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
@@ -421,6 +423,42 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   — needs a notification channel; SMS provider still not chosen), customer bKash self-pay, SNMP/OLT
   adapter skeleton (mock-tested only here). Optional: mark a mismatch as reviewed / bind the seen
   MAC from the UI (needs a product decision on who may bind).
+
+- Device health check + alerts (Phase 2, PRD §5.2 P0 "ডিভাইস হেলথ চেক ... ২ মিনিটের মধ্যে অ্যালার্ট").
+  New `integrations/health.py` `tcp_probe(host, port)` — TCP connect to the device's `api_port`
+  (no root needed, unlike ICMP; SNMP polling belongs to the future OLT adapter). Probe is a setting
+  (`DEVICE_HEALTH_PROBE`) so tests pass fakes. New models (migration `monitoring/0002`):
+  `DeviceHealth` (one row per device: status unknown/up/down, consecutive_failures, latency,
+  last_error, last_checked_at), `DeviceStatusLog` (`AppendOnlyModel`, PRD monitoring_device_status_log
+  — **deviation: only status transitions are stored, not every 30 s check**, to keep the table
+  small until Phase 4 partitioning), `Alert` (PRD monitoring_alert; kind `device_down`, severity,
+  message, opened/resolved, ack_by/ack_at; partial unique = one open alert per device+kind).
+  `monitoring.services.check_devices(probe=None)` probes all active devices in a
+  `ThreadPoolExecutor` (≤32 workers, so 100+ devices with 2 s timeouts still fit in one interval;
+  threads only probe, DB writes happen after in the main thread), then `_record_probe` per device
+  (atomic, `select_for_update`): down only after `DEVICE_DOWN_AFTER_FAILURES` (default 2)
+  consecutive failures — a single failure keeps the last status, no flapping — opens an alert +
+  audit `alert_open`; back up resolves it + audit `alert_resolve`; `Device.last_seen` set on every
+  successful probe; a probe that raises counts as a failure. `check_devices_task` beat every
+  `DEVICE_HEALTH_INTERVAL_SECONDS` (default 30, `expires` = interval so a backlog is dropped, not
+  replayed). Worst-case alert latency ≈ 2 intervals + timeout ≈ 62 s. API `/api/v1/monitoring/
+  alerts/` (list/retrieve, `?open=true&device=`, roles admin/noc/support) + `acknowledge` action
+  (admin/noc, 409 if already acked, audited); alerts are never created/resolved by staff.
+  `DeviceSerializer` gained read-only `health_status`/`health_latency_ms`/`health_checked_at`
+  (`DeviceViewSet` now `select_related("health")`). Read-only admins for all three models. Env
+  vars added to `.env.example`. Frontend: `pages/monitoring/{AlertsListPage,useAlerts}`
+  (`/monitoring/alerts`, খোলা/সব tabs, acknowledge button gated admin/noc, toast), sidebar "অ্যালার্ট"
+  (bell icon), health column on `DevicesListPage`, health + last-check on `DeviceDetailPage`, badge
+  statuses `up/down/unknown/warning`. Tests: 74 passing (4 new in `apps/monitoring/tests/
+  test_device_health.py`, incl. a real `tcp_probe` against a local socket). Ruff/black/migrations
+  clean, OpenAPI 0 errors. Verified end-to-end with the real TCP probe: device on 127.0.0.1:8000
+  (live backend) → up, device on a closed port → one alert after the 2nd check; Playwright:
+  alert listed, acknowledge → toast + "admin" in the column, devices list shows চালু/বন্ধ, no
+  console errors beyond the favicon 404. NOT built: alert delivery (SMS/push/email — SMS provider
+  not chosen), ONU/signal alerts (need the OLT adapter), outage incidents/auto-tickets (Phase 3).
+- Next suggested: alert notifications once a channel is chosen (email via Django is possible now
+  with SMTP settings, SMS needs a provider); customer bKash self-pay (needs a customer
+  auth/link design); SNMP/OLT adapter skeleton (mock-tested only here).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.

@@ -161,6 +161,15 @@ CELERY_BEAT_SCHEDULE["verify-pending-bkash"] = {
     "task": "apps.payments.tasks.verify_pending_bkash",
     "schedule": crontab(minute="*/5"),
 }
+DEVICE_HEALTH_INTERVAL_SECONDS = int(env("DEVICE_HEALTH_INTERVAL_SECONDS", "30"))
+DEVICE_DOWN_AFTER_FAILURES = int(env("DEVICE_DOWN_AFTER_FAILURES", "2"))
+DEVICE_HEALTH_PROBE = "integrations.health.tcp_probe"
+CELERY_BEAT_SCHEDULE["check-devices"] = {
+    "task": "apps.monitoring.tasks.check_devices_task",
+    "schedule": timedelta(seconds=DEVICE_HEALTH_INTERVAL_SECONDS),
+    # a run that waited longer than one interval is stale: drop it, the next one is coming
+    "options": {"expires": DEVICE_HEALTH_INTERVAL_SECONDS},
+}
 CELERY_BEAT_SCHEDULE["sync-radius-sessions"] = {
     "task": "apps.monitoring.tasks.sync_radius_sessions_task",
     "schedule": crontab(minute="*/5"),

@@ -13,3 +13,17 @@ export interface RadiusSession {
   terminate_cause: string;
   mac_mismatch: boolean;
 }
+
+export interface Alert {
+  id: number;
+  device: string;
+  device_name: string;
+  device_ip: string;
+  kind: 'device_down';
+  severity: 'warning' | 'critical';
+  message: string;
+  opened_at: string;
+  resolved_at: string | null;
+  ack_by: string | null;
+  ack_at: string | null;
+}

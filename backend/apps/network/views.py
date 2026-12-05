@@ -37,7 +37,7 @@ class DeviceViewSet(AuditedMixin, viewsets.ModelViewSet):
         return [ADMIN, NOC, SUPPORT] if self.request.method in READ_ONLY else [ADMIN, NOC]
 
     def get_queryset(self):
-        qs = Device.objects.filter(deleted_at__isnull=True).order_by("id")
+        qs = Device.objects.filter(deleted_at__isnull=True).select_related("health").order_by("id")
         p = self.request.query_params
         for field in ("type", "zone"):
             if p.get(field):

@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom';
 
 import PageHeader from '../../components/layout/PageHeader';
 import { ErrorState, Skeleton } from '../../components/ui/States';
+import { DateText } from '../../components/ui/format';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { useDevice } from './useDevice';
 
@@ -31,6 +32,17 @@ export default function DeviceDetailPage() {
         <div>
           <div className="text-xs text-navy/50">অবস্থা</div>
           <StatusBadge status={device.is_active ? 'active' : 'suspended'} />
+        </div>
+        <div>
+          <div className="text-xs text-navy/50">হেলথ</div>
+          <StatusBadge status={device.health_status} />
+          {device.health_latency_ms !== null && (
+            <span className="ml-2 text-xs tabular-nums text-navy/50">{device.health_latency_ms} ms</span>
+          )}
+        </div>
+        <div>
+          <div className="text-xs text-navy/50">শেষ চেক</div>
+          <DateText value={device.health_checked_at} />
         </div>
       </div>
     </div>

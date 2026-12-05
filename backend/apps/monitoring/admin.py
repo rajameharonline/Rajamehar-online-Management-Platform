@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.monitoring.models import RadiusSession
+from apps.monitoring.models import Alert, DeviceHealth, DeviceStatusLog, RadiusSession
 from common.admin import ReadOnlyAdminMixin
 
 
@@ -11,3 +11,20 @@ class RadiusSessionAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     list_display = ["acct_session_id", "connection", "mac", "mac_mismatch", "started_at"]
     list_filter = ["mac_mismatch"]
     search_fields = ["acct_session_id", "connection__pppoe_username", "mac"]
+
+
+@admin.register(DeviceHealth)
+class DeviceHealthAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ["device", "status", "consecutive_failures", "latency_ms", "last_checked_at"]
+    list_filter = ["status"]
+
+
+@admin.register(DeviceStatusLog)
+class DeviceStatusLogAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ["device", "is_up", "latency_ms", "checked_at"]
+
+
+@admin.register(Alert)
+class AlertAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ["device", "kind", "severity", "opened_at", "resolved_at", "ack_by"]
+    list_filter = ["kind", "severity"]

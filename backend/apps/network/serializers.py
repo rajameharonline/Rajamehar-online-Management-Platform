@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from rest_framework import serializers
 
 from apps.network.models import CredentialRef, Device
@@ -18,6 +20,9 @@ class CredentialRefSerializer(serializers.ModelSerializer):
 
 class DeviceSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(source="public_id", read_only=True)
+    health_status = serializers.SerializerMethodField()
+    health_latency_ms = serializers.SerializerMethodField()
+    health_checked_at = serializers.SerializerMethodField()
 
     class Meta:
         model = Device
@@ -35,8 +40,26 @@ class DeviceSerializer(serializers.ModelSerializer):
             "radius_credential",
             "is_active",
             "last_seen",
+            "health_status",
+            "health_latency_ms",
+            "health_checked_at",
         ]
         read_only_fields = ["last_seen"]
+
+    def _health(self, obj):
+        return getattr(obj, "health", None)  # monitoring.DeviceHealth, absent until first check
+
+    def get_health_status(self, obj) -> str:
+        h = self._health(obj)
+        return h.status if h else "unknown"
+
+    def get_health_latency_ms(self, obj) -> int | None:
+        h = self._health(obj)
+        return h.latency_ms if h else None
+
+    def get_health_checked_at(self, obj) -> datetime | None:
+        h = self._health(obj)
+        return h.last_checked_at if h else None
 
     def validate(self, attrs):
         cred = attrs.get("credential", getattr(self.instance, "credential", None))

@@ -28,8 +28,8 @@ class FakeSnmp:
     FAIL = False
     seen_community = None
 
-    def __init__(self, host, community, port=161):
-        FakeSnmp.seen_community = community
+    def __init__(self, host, credential, port=161):
+        FakeSnmp.seen_community = credential.get("community")
 
     def get(self, oid):
         if self.FAIL:

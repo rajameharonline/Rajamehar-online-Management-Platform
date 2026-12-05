@@ -132,8 +132,8 @@ Phase 2
   signal log, low-signal alerts, ONU↔connection binding — see §8. **OIDs unverified** (no real OLT)
 - [x] PON mass-outage detection → `monitoring.Incident` + affected connections + auto master
   ticket + emailed `pon_outage` alert (PRD §5.2 P1) — see §8
-- [ ] Verify V-SOL OIDs on a real V1600D4-L/D8 per firmware; CLI (SSH/Telnet) adapter fallback;
-  SNMP v3
+- [x] SNMP v3 (authNoPriv/authPriv) for OLT polling + real-UDP tests against an in-process agent
+- [ ] Verify V-SOL OIDs on a real V1600D4-L/D8 per firmware; CLI (SSH/Telnet) adapter fallback
 - [x] Downtime / SLA report (`/api/v1/monitoring/reports/downtime/`, `/reports/downtime`) — see §8
 - [ ] customer app, staff app, SMS (provider not chosen yet).
 - [x] Customer self-pay bKash via per-invoice pay link (`/pay/:token`) — see §8
@@ -626,6 +626,28 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: per-connection online history (RADIUS sessions/ONU status) so single-customer
   downtime can be measured too; verify V-SOL OIDs on a real OLT; SMS adapter (needs provider).
 
+- SNMP v3 for OLT polling + real SNMP-over-UDP tests (PRD §7 "SNMP v2c/v3"). `integrations/olt/
+  snmp.py`: `validate_credential(cred)` — v2c `{"community"}` or v3 `{"version": "3", "user",
+  "auth_protocol", "auth_key", "priv_protocol", "priv_key"}` (auth md5/sha/sha224/sha256/sha384/
+  sha512, priv des/aes/aes192/aes256, keys ≥ 8 chars, priv requires auth, authNoPriv allowed);
+  errors name the field only, never a secret; `SnmpClient(host, credential, port)` now takes the
+  validated dict (was a bare community) and builds `CommunityData` or `UsmUserData`; `__repr__`
+  hides secrets. `integrations.olt.client_for` passes the vault JSON through `validate_credential`.
+  **Bug found and fixed by the new real-agent test**: pysnmp renders OID values/names MIB-resolved
+  (`SNMPv2-SMI::enterprises.37950.1.1`), so the probe's sysObjectID prefix match would have failed
+  on every real OLT (all marked unsupported) — the fake-client tests couldn't see it. Now
+  `_text()`/`_oid()` always produce numeric dotted OIDs. New `integrations/tests/snmp_agent.py`:
+  an in-process pysnmp responder (own thread + event loop on a pre-bound 127.0.0.1 UDP socket,
+  custom MIB controller serving a static OID table, v2c community + v3 SHA-256/AES user) — usable
+  by any future SNMP test. New `integrations/tests/test_snmp_client.py` (6 tests): GET/walk/full
+  probe + ONU read over v2c and v3, absent object → None, walk stops at the column boundary, raw
+  OctetString MAC decoded, wrong community / wrong v3 key → `OltError` without the secret,
+  credential validation rules, `poll_device` end-to-end with a v3 credential from the vault env.
+  Tests: 98 passing. Ruff/black/migrations/OpenAPI clean. No UI change (secrets live in the vault;
+  `.env.example` documents both JSON shapes). V-SOL column OIDs are still placeholders.
+- Next suggested: real OLT snmpwalk to fix `profiles.py` (the probe/transport path is now
+  verified); per-connection online history; SMS adapter (needs provider); CLI adapter.
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -757,6 +779,9 @@ NOT built yet (do these next, in roughly this order):
 - When screenshot-testing a React page with Playwright, `waitForLoadState('networkidle')`
   can fire before React has repainted with the resolved query state — wait for actual content
   (`page.waitForSelector('text=...')`) before taking the screenshot, not just network idle.
+- Never use pysnmp `prettyPrint()`/`str()` for OIDs — they may come back MIB-resolved
+  (`SNMPv2-SMI::enterprises...`); use `asTuple()`/`get_oid()` (see `integrations/olt/snmp.py`).
+  Fake-client tests can't catch transport quirks: use `integrations/tests/snmp_agent.py`.
 - Admin mixins used on both `ModelAdmin` and inlines must accept `has_add_permission(request,
   obj=None)` — inlines pass `obj`; a list-page check won't catch it, open a change page.
 - `components/ui/FormField.tsx`'s `FormField` wraps its children in an outer `<label>`. A

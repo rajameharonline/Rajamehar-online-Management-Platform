@@ -10,6 +10,7 @@ from common.mac import normalize_mac
 from common.secrets_store import MissingCredential, get_credential
 from integrations.olt.base import OltError, OltUnsupported, OnuReading, ProbeResult
 from integrations.olt.profiles import SYS_DESCR, SYS_OBJECT_ID, load_profiles
+from integrations.olt.snmp import validate_credential
 
 __all__ = ["OltError", "OltUnsupported", "OnuReading", "ProbeResult", "poll_device"]
 
@@ -23,11 +24,8 @@ def client_for(device):
         cred = get_credential(device.credential.vault_key)
     except MissingCredential as exc:
         raise OltError("SNMP credential not found in vault") from exc
-    community = cred.get("community")
-    if not community:
-        raise OltError("SNMP credential has no community")
     cls = import_string(settings.OLT_SNMP_CLIENT)
-    return cls(device.mgmt_ip, community, port=settings.OLT_SNMP_PORT)
+    return cls(device.mgmt_ip, validate_credential(cred), port=settings.OLT_SNMP_PORT)
 
 
 def probe(client) -> tuple[ProbeResult, dict | None]:

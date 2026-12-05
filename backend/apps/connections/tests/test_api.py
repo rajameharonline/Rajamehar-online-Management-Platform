@@ -79,3 +79,31 @@ def test_mac_normalised_and_unique_active(setup):
         == 409
     )
     assert c.post(f"/api/v1/connections/{a}/macs/", {"mac": "zz"}, format="json").status_code == 400
+
+
+def test_api_exposes_nas_password_and_sync_fields(setup):
+    """Regression: the serializer must carry nas/pppoe_password/sync_* (views.py assumes them)."""
+    cust, plan = setup
+    c = client_for("admin")
+    from apps.network.models import CredentialRef, Device
+
+    cred = CredentialRef.objects.create(vault_key="nasX", kind="api")
+    nas = Device.objects.create(
+        type="mikrotik", name="NAS-X", mgmt_ip="192.0.2.50", credential=cred
+    )
+    r = create(c, cust, plan, "pwtest")
+    uid = r.json()["id"]
+    assert r.json()["sync_status"] == "pending"
+    assert "pppoe_password" not in r.json()  # write-only, never echoed back
+
+    patched = c.patch(
+        f"/api/v1/connections/{uid}/", {"nas": nas.pk, "pppoe_password": "s3cret!"}, format="json"
+    )
+    assert patched.status_code == 200 and patched.json()["nas"] == nas.pk
+
+    from apps.connections.models import Connection
+
+    conn = Connection.objects.get(public_id=uid)
+    assert conn.nas_id == nas.pk
+    assert conn.pppoe_password == "s3cret!"
+    assert len(conn.password_ref) >= 100  # Fernet ciphertext, never the plain password

@@ -121,7 +121,7 @@ Phase 1 – MVP
   management (admin) — see §10
 - [x] Django admin registrations for all models
 - [x] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
-- [ ] docker-compose: FreeRADIUS DB + schema; `suspended` group (Auth-Type Reject) + plan groups
+- [x] docker-compose: FreeRADIUS DB + schema; `suspended` group (Auth-Type Reject) + plan groups
 - [ ] Verify on real hardware/sandbox: MikroTik staging router, FreeRADIUS, bKash sandbox
 Phase 2: SNMP/OLT (V-SOL V1600D4-L/D8, ~100 OLTs, mixed firmware, capability probe), alerts,
 MAC-mismatch flagging, customer app, staff app, SMS (provider not chosen yet), customer self-pay bKash.
@@ -342,6 +342,34 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   real hardware/sandboxes (MikroTik, FreeRADIUS, bKash — needs real external services, may not be
   fully achievable in this sandboxed environment); or the frontend items (Bengali i18n, icon-rail
   sidebar, Storybook — all lower priority).
+- docker-compose FreeRADIUS DB + schema (§7 item ticked). New `docker/radius-init/01-radius-db.sh`
+  (mounted at `/docker-entrypoint-initdb.d/01-radius-db.sh` on the `db` service): on first init of
+  the postgres data volume, creates the `radius` role/database (from `RADIUS_DB_USER/PASSWORD/
+  NAME` in `.env`, matching `config/settings/base.py`'s existing `radius` DB alias) then loads
+  `docker/radius-init/radius-schema/radius-schema.sql` into it — standard FreeRADIUS tables
+  (radcheck, radreply, radgroupcheck, radgroupreply, radusergroup, radacct, radpostauth, nas)
+  matching the columns `integrations/radius/provisioner.py` already reads/writes raw SQL against.
+  Schema file lives in a subdirectory so postgres's docker-entrypoint-initdb.d scanner (top-level
+  only) doesn't also auto-run it against the main `rajamehar` DB. Seeded `radgroupcheck` row
+  `('suspended', 'Auth-Type', ':=', 'Reject')` — `RadiusProvisioner.apply` already assigns
+  suspended connections to the `suspended` radusergroup (`SUSPENDED_GROUP` in provisioner.py), so
+  this is the piece that actually makes FreeRADIUS reject their auth. Plan groups (one per active
+  `Plan`, named `plan.name`, matching `build_state`'s `profile=plan.name`) are created on demand by
+  that same per-connection `radusergroup` insert — no static seed possible since plans are managed
+  in the app — but their group-level rate limit is kept in sync via a new idempotent management
+  command `backend/apps/plans/management/commands/sync_radius_plan_groups.py` (upserts
+  `radgroupreply` `Mikrotik-Rate-Limit` per active plan from `upload_kbps`/`download_kbps`; no-ops
+  with a warning if `radius` isn't in `NETWORK_PROVISIONERS`); this is informational/defense-in-
+  depth only — the live apply/remove path still writes the rate limit directly per-connection to
+  `radreply`, unchanged. Not verified against a live Postgres/FreeRADIUS in this sandboxed
+  environment (no docker/postgres available here) — docker-compose.yml validated as parseable
+  YAML only; `sync_radius_plan_groups` verified to skip cleanly under test settings
+  (`NETWORK_PROVISIONERS=fake`). Tests: 65 passing (unchanged, no model/API change).
+  Ruff/black/makemigrations --check/spectacular all clean.
+- Next suggested: verify on real hardware/sandboxes (MikroTik staging router, FreeRADIUS, bKash
+  sandbox — needs real external services, likely not fully achievable in this sandboxed
+  environment); or the frontend items (Bengali i18n centralization, icon-rail sidebar, Storybook —
+  all lower priority, Storybook explicitly P2).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.

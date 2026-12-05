@@ -2,7 +2,10 @@ services:
   db:
     image: postgres:16
     env_file: .env
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/radius-init/01-radius-db.sh:/docker-entrypoint-initdb.d/01-radius-db.sh
+      - ./docker/radius-init/radius-schema:/docker-entrypoint-initdb.d/radius-schema
   redis:
     image: redis:7
   api:

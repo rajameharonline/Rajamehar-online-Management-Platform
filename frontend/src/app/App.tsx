@@ -16,8 +16,16 @@ import LeadDetailPage from '../pages/leads/LeadDetailPage';
 import LeadFormPage from '../pages/leads/LeadFormPage';
 import LeadsListPage from '../pages/leads/LeadsListPage';
 import LoginPage from '../pages/login/LoginPage';
+import CredentialsListPage from '../pages/network/CredentialsListPage';
+import DeviceDetailPage from '../pages/network/DeviceDetailPage';
+import DeviceFormPage from '../pages/network/DeviceFormPage';
+import DevicesListPage from '../pages/network/DevicesListPage';
 import PaymentDetailPage from '../pages/payments/PaymentDetailPage';
 import PaymentsListPage from '../pages/payments/PaymentsListPage';
+import PlanDetailPage from '../pages/plans/PlanDetailPage';
+import PlanFormPage from '../pages/plans/PlanFormPage';
+import PlansListPage from '../pages/plans/PlansListPage';
+import StaffListPage from '../pages/staff/StaffListPage';
 import TicketDetailPage from '../pages/tickets/TicketDetailPage';
 import TicketFormPage from '../pages/tickets/TicketFormPage';
 import TicketsListPage from '../pages/tickets/TicketsListPage';
@@ -45,6 +53,14 @@ export default function App() {
           <Route path="/leads" element={<LeadsListPage />} />
           <Route path="/leads/new" element={<LeadFormPage />} />
           <Route path="/leads/:id" element={<LeadDetailPage />} />
+          <Route path="/plans" element={<PlansListPage />} />
+          <Route path="/plans/new" element={<PlanFormPage />} />
+          <Route path="/plans/:id" element={<PlanDetailPage />} />
+          <Route path="/network/devices" element={<DevicesListPage />} />
+          <Route path="/network/devices/new" element={<DeviceFormPage />} />
+          <Route path="/network/devices/:id" element={<DeviceDetailPage />} />
+          <Route path="/network/credentials" element={<CredentialsListPage />} />
+          <Route path="/staff" element={<StaffListPage />} />
         </Route>
       </Route>
     </Routes>

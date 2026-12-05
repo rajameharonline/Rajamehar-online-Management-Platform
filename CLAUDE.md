@@ -116,7 +116,9 @@ Phase 1 – MVP
   devices, credentials, staff, device sync) via `common.audit_mixin.AuditedMixin`
 - [x] Web UI started: login, dashboard, customers (list/detail/form), connections
   (list/detail+actions, new/create form), invoices (list+detail), payments (list+detail),
-  tickets (list/detail+create form), leads (list/detail+create form, convert action) — see §10
+  tickets (list/detail+create form), leads (list/detail+create form, convert action), plans
+  (list/detail+create form, price history), network devices+credentials (admin), staff/role
+  management (admin) — see §10
 - [ ] Django admin registrations for all models
 - [ ] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
 - [ ] docker-compose: FreeRADIUS DB + schema; `suspended` group (Auth-Type Reject) + plan groups
@@ -186,6 +188,24 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   no console errors.
 - Next suggested: network device/credential pages (admin), staff/role management page, plan
   management page per §10.
+- Built plan management, network device/credential, and staff/role pages. No backend changes
+  needed (all three APIs already existed, full CRUD). Frontend: `pages/plans/` (list+create,
+  detail with price-history table + "add price" `Dialog`), `pages/network/` (devices list+create+
+  detail, credentials list + create `Dialog`, a credential picker on the device form split by
+  `kind`), `pages/staff/` (list, create `Dialog`, edit `Dialog` with `RoleCheckboxes` for
+  roles + an activate/deactivate toggle — reuses `common.permissions` roles shown via
+  `GET /api/v1/accounts/roles/`). New types in `types/admin.ts` (Device, CredentialRef, Staff),
+  extended `Plan` with `validity_days`/`prices`. Added sidebar entries (প্ল্যান, ডিভাইস,
+  ক্রেডেনশিয়াল, স্টাফ), each role-gated. Verified end-to-end with Playwright: credential create →
+  device create (picks the credential) → device detail; plan create → add price → price shows in
+  history; staff create → role checkbox → edit dialog → role change persists (confirmed in DB).
+  Pitfall hit during verification, not a code bug: `FormField` wraps its children in an outer
+  `<label>`, so a Playwright selector like `label:has-text("support") input` also matches the
+  outer field label and, since `page.click()` isn't strict-mode, silently clicks the first
+  checkbox instead of erroring — select by exact label text or a scoped `label.flex` class
+  instead. Tests: 63 passing (no backend change this round). No console errors.
+- Next suggested: Django admin registrations for all models; Bengali i18n centralization; wider
+  Toast usage in mutations — per §10/§7.
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
@@ -213,7 +233,10 @@ Built: `/login`, `/` (dashboard, 4 StatCards), `/customers` (list+search, new, d
 activate/suspend/disconnect via ConfirmDialog+reason, MAC list), `/invoices` (list, detail with
 line items), `/payments` (list, detail with allocated invoices), `/tickets` (list, new/create form, detail
 with comment box + status dropdown + timeline), `/leads` (list+search, new/create form, detail
-with convert-to-customer action).
+with convert-to-customer action), `/plans` (list, new/create form, detail with price-history +
+add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
+credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
+activate/deactivate).
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).
@@ -229,10 +252,17 @@ convert-to-customer action (`CustomerPicker` + `POST .../convert/`). Lead/Ticket
 types moved to `types/crm.ts` (kept `types/index.ts` under the 150-line file limit). Verified
 end-to-end with Playwright: ticket create → detail timeline shows the body as the first comment;
 lead create → convert → status badge flips to "রূপান্তরিত".
+Plan/network/staff admin pages: no backend changes (APIs already existed). New
+`types/admin.ts` (Device, CredentialRef, Staff); `Plan` extended with `validity_days`/`prices`.
+`pages/plans/{PlansListPage,PlanForm,PlanFormPage,PlanDetailPage,usePlan}`; `pages/network/
+{DevicesListPage,DeviceForm,DeviceFormPage,DeviceDetailPage,CredentialsListPage,useDevice}`;
+`pages/staff/{StaffListPage,RoleCheckboxes,useStaff}`. Verified end-to-end with Playwright:
+credential create → device create → detail; plan create → add price → history updates; staff
+create → role toggle → edit dialog role change persists (confirmed in DB directly, since a
+Playwright selector ambiguity made the on-screen check misleading — see §9).
 
 NOT built yet (do these next, in roughly this order):
-- Network device/credential pages (admin), staff/role management page
-- Plan management page (plans + price history)
+- Django admin registrations for all models (PRD roadmap item)
 - Bengali i18n file (text is inline Bengali in components right now, not centralized —
   PRD §11.1 says texts belong in an i18n file; revisit if English is ever needed)
 - Storybook (PRD §11.6, marked P2)
@@ -265,3 +295,9 @@ NOT built yet (do these next, in roughly this order):
 - When screenshot-testing a React page with Playwright, `waitForLoadState('networkidle')`
   can fire before React has repainted with the resolved query state — wait for actual content
   (`page.waitForSelector('text=...')`) before taking the screenshot, not just network idle.
+- `components/ui/FormField.tsx`'s `FormField` wraps its children in an outer `<label>`. A
+  Playwright selector like `label:has-text("support") input` also matches that outer field
+  label (whose text includes every option's label concatenated), and since the legacy
+  `page.click()` API isn't strict-mode it silently clicks the first element instead of erroring
+  — this looks like a real role-selection bug until you check the DB. Select by exact text or a
+  scoped class (e.g. `label.flex.items-center`) instead.

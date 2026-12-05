@@ -1,0 +1,39 @@
+/** Admin-only types: network devices/credentials, staff/roles. Keep in sync with
+ * backend/apps/network and backend/apps/accounts serializers. */
+import type { Role } from './index';
+
+export interface CredentialRef {
+  id: number;
+  vault_key: string;
+  kind: 'api' | 'ssh' | 'snmp' | 'radius';
+  updated_at: string;
+}
+
+export interface Device {
+  id: string;
+  type: 'mikrotik' | 'olt' | 'router' | 'switch';
+  vendor: string;
+  model: string;
+  name: string;
+  mgmt_ip: string;
+  api_port: number;
+  firmware: string;
+  zone: number | null;
+  credential: number | null;
+  radius_credential: number | null;
+  is_active: boolean;
+  last_seen: string | null;
+}
+
+export interface Staff {
+  id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  is_active: boolean;
+  roles: Role[];
+  password?: string;
+  last_login: string | null;
+  date_joined: string;
+}

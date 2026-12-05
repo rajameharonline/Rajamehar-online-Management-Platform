@@ -23,6 +23,15 @@ export type InvoiceStatus = 'draft' | 'issued' | 'partial' | 'paid' | 'void';
 export type TicketStatus = 'open' | 'in_progress' | 'escalated' | 'resolved' | 'closed';
 export type TicketPriority = 'low' | 'medium' | 'high' | 'critical';
 
+export interface Plan {
+  id: number;
+  name: string;
+  download_kbps: number;
+  upload_kbps: number;
+  billing_type: 'prepaid' | 'postpaid';
+  is_active: boolean;
+}
+
 export interface Customer {
   id: string;
   customer_code: string;

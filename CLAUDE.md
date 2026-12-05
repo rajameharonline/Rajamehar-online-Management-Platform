@@ -115,7 +115,8 @@ Phase 1 – MVP
 - [x] Audit log for all staff writes (customers, plans, connections, payments/bKash,
   devices, credentials, staff, device sync) via `common.audit_mixin.AuditedMixin`
 - [x] Web UI started: login, dashboard, customers (list/detail/form), connections
-  (list/detail+actions), invoices (list), payments (list), tickets (list/detail) — see §10
+  (list/detail+actions, new/create form), invoices (list), payments (list), tickets
+  (list/detail) — see §10
 - [ ] Django admin registrations for all models
 - [ ] DB-level append-only protection (trigger/permissions) for ledger — currently app-level only
 - [ ] docker-compose: FreeRADIUS DB + schema; `suspended` group (Auth-Type Reject) + plan groups
@@ -148,6 +149,19 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   `detail` don't crash — pass model instances or raw values freely, don't pre-stringify.
   Tests: 58 passing.
 - Next suggested: web UI (login, customers, connections, invoices, payments) per PRD §11–§12.
+- Found and fixed a critical gap while building the connection create form: `ConnectionSerializer`
+  was missing `nas`, `pppoe_password`, `sync_status`, `sync_error`, `synced_at` — a scripted edit
+  in the earlier MikroTik/RADIUS session silently hadn't applied (see §9 pitfall on `black`
+  reformatting breaking scripted replacements). This meant the API could never set a NAS on a
+  connection or a custom PPPoE password, defeating device provisioning via the API. Rewrote the
+  serializer in full, added regression test `test_api_exposes_nas_password_and_sync_fields`.
+  Tests: 60 passing.
+- Built connection create form (`/connections/new`): `CustomerPicker` (reusable search-as-you-type,
+  `components/ui/`), `usePlans` hook, `ConnectionForm`/`ConnectionFormPage`, "নতুন সংযোগ" button on
+  the connections list (gated to admin/billing/support/noc via `PermissionGate`). Verified
+  end-to-end with Playwright against a live backend+frontend (screenshots sent to user, no console
+  errors): customer search/select, plan dropdown, PPPoE username, save → navigates to detail page.
+- Next suggested: invoice/payment detail pages, ticket create form, lead pages per §10.
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
@@ -171,12 +185,15 @@ Design system (PRD §12, tokens in `tailwind.config.js` matching §12.5.1 exactl
   (PRD §11.1 layering applies to frontend too).
 
 Built: `/login`, `/` (dashboard, 4 StatCards), `/customers` (list+search, new, detail with
-তথ্য/বিল/সংযোগ/টিকেট tabs), `/connections` (list, detail with activate/suspend/disconnect via
-ConfirmDialog+reason, MAC list), `/invoices` (list), `/payments` (list), `/tickets` (list,
-detail with comment box + status dropdown + timeline).
+তথ্য/বিল/সংযোগ/টিকেট tabs), `/connections` (list, new/create form, detail with
+activate/suspend/disconnect via ConfirmDialog+reason, MAC list), `/invoices` (list),
+`/payments` (list), `/tickets` (list, detail with comment box + status dropdown + timeline).
+Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
+uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
+verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).
 
 NOT built yet (do these next, in roughly this order):
-- Connection create form, invoice/payment detail pages, ticket create form, lead pages
+- Invoice/payment detail pages, ticket create form, lead pages
 - Network device/credential pages (admin), staff/role management page
 - Plan management page (plans + price history)
 - Bengali i18n file (text is inline Bengali in components right now, not centralized —

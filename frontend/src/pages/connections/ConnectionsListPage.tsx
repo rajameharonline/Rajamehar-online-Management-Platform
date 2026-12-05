@@ -1,6 +1,9 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import PageHeader from '../../components/layout/PageHeader';
+import Button from '../../components/ui/Button';
+import Icon from '../../components/ui/Icon';
+import PermissionGate from '../../components/ui/PermissionGate';
 import FilterBar from '../../components/table/FilterBar';
 import Pagination from '../../components/table/Pagination';
 import DataTable from '../../components/table/DataTable';
@@ -9,12 +12,22 @@ import { usePaginatedQuery } from '../../hooks/usePaginatedQuery';
 import type { Connection } from '../../types';
 
 export default function ConnectionsListPage() {
+  const navigate = useNavigate();
   const { rows, count, isLoading, error, page, setPage, search, setSearch } =
     usePaginatedQuery<Connection>('connections', '/connections/');
 
   return (
     <div>
-      <PageHeader title="সংযোগ" />
+      <PageHeader
+        title="সংযোগ"
+        actions={
+          <PermissionGate roles={['admin', 'billing', 'support', 'noc']}>
+            <Button leftIcon={<Icon name="plus" size={16} />} onClick={() => navigate('/connections/new')}>
+              নতুন সংযোগ
+            </Button>
+          </PermissionGate>
+        }
+      />
       <FilterBar search={search} onSearchChange={setSearch} />
       <DataTable
         columns={[

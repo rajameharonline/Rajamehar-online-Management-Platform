@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout';
 import RequireAuth from '../components/layout/RequireAuth';
 import ConnectionDetailPage from '../pages/connections/ConnectionDetailPage';
+import ConnectionFormPage from '../pages/connections/ConnectionFormPage';
 import ConnectionsListPage from '../pages/connections/ConnectionsListPage';
 import CustomerDetailPage from '../pages/customers/CustomerDetailPage';
 import CustomerFormPage from '../pages/customers/CustomerFormPage';
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="/customers/new" element={<CustomerFormPage />} />
           <Route path="/customers/:id" element={<CustomerDetailPage />} />
           <Route path="/connections" element={<ConnectionsListPage />} />
+          <Route path="/connections/new" element={<ConnectionFormPage />} />
           <Route path="/connections/:id" element={<ConnectionDetailPage />} />
           <Route path="/invoices" element={<InvoicesListPage />} />
           <Route path="/payments" element={<PaymentsListPage />} />

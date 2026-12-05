@@ -13,7 +13,7 @@ checklist) at the end of its work. Keep entries short and factual.
 ## 2. Stack & layout
 - `backend/` Django 5.1 + DRF, JWT (simplejwt), drf-spectacular, Celery + Redis, PostgreSQL.
   Modular monolith; apps in `backend/apps/`: accounts, customers, plans, connections, network,
-  billing, payments, crm, monitoring, notifications, core.
+  billing, payments, crm, monitoring, notifications, core, accounting.
 - `backend/integrations/` — ALL external calls (MikroTik, FreeRADIUS, bKash, later OLT/SMS) live
   here as adapters. Apps never import vendor libraries directly.
 - `backend/common/` — base models, MAC normaliser, crypto, permissions, secrets store, DB router.
@@ -142,7 +142,9 @@ Phase 2
 - [x] Customer self-pay bKash via per-invoice pay link (`/pay/:token`) — see §8
 Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting/reports.
 - [x] Field service work orders (survey/install/repair, technician role, schedule) — see §8
-- [ ] Resellers, accounting (expenses, daily cash closing, P&L), client timeline, call log
+- [x] Accounting: expenses (void, never edit), daily cash closing, mini P&L + cash flow, dues aging
+- [ ] Resellers + commission (**PRD §15 open question — ask the user how commission works**),
+  client timeline, call log
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 
 ## 8. Progress log (newest last; one entry per work session)
@@ -725,6 +727,37 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   closing, mini P&L), client timeline; still blocked: V-SOL OIDs (snmpwalk), SMS (provider),
   CLI adapter (sample output), mobile apps (field app would reuse `/crm/work-orders/`).
 
+- Accounting (PRD §4.2 P1 "খরচ, লেজার, দৈনিক ক্যাশ ক্লোজিং, রিপোর্ট (আয়, বকেয়া, মিনি-P&L)").
+  New app `apps/accounting` (PRD §10 has no tables for it; names follow §11): `ExpenseCategory`
+  (7 Bengali defaults seeded by `0002_seed_categories`; deactivate, never delete), `Expense`
+  (public_id, category PROTECT, amount, spent_on, paid_via cash/bank/bkash, vendor, note,
+  created_by, idempotency_key, voided_at/by/void_reason — **never edited/deleted; a mistake is
+  voided once with a reason, voided rows drop out of every total**), `CashClosing` (AppendOnly,
+  unique(cashier, business_date); snapshot of cash_received/cash_expenses/expected/counted/
+  difference/payments_count). `services.py`: `create_expense` (Idempotency-Key required,
+  `"<user_pk>:<key>"`; future date / non-positive amount refused), `void_expense` (refused if it is
+  a cash expense on a day the cashier already closed), `cash_summary` (successful cash payments
+  `received_by` the cashier that Asia/Dhaka day − their non-voided cash expenses), `close_cash`
+  (no future day; once per cashier+day → 409). `reports.py`: `pnl_report(start,end)` accrual —
+  invoices by service month (issued/partial/paid) minus VAT + approved late fees − approved
+  discount/credit_note/waiver (by approval date) − expenses by category; plus cash flow
+  (payments by paid_at per method − expenses); `dues_report()` open invoices aged by due date
+  (not due/1–30/31–60/61–90/90+) + top 50 customers. API `/api/v1/accounting/`: `expense-categories`
+  (read admin/billing, write admin), `expenses` (list/retrieve/create + `void` admin-only; filters
+  `start,end,category,voided=true`), `cash-closings` (list — billing sees own, admin all; create;
+  `today/?date=&cashier=` preview; only an admin may act for another cashier), `reports/pnl/`,
+  `reports/dues/` (admin/billing). All writes audited. Read-only admin for expenses/closings.
+  Frontend: `pages/accounting/{ExpensesPage, ExpenseDialog (one Idempotency-Key per dialog),
+  CashClosingPage, FinanceReportPage, useAccounting}`, `types/accounting.ts`, sidebar খরচ / ক্যাশ
+  ক্লোজিং / আর্থিক রিপোর্ট (admin/billing; new `wallet`/`coins`/`pie` icons). Tests: 107 passing (3 new
+  in `apps/accounting/tests/test_accounting.py`). Ruff/black/migrations/OpenAPI clean (0 errors).
+  Verified with Playwright as a billing user: add expense ৳150 (no void button for billing) →
+  cash page ৳1,100 received / ৳150 spent / ৳950 expected → counted ৳900 shows −৳50 → closed →
+  history row; finance report Dec: invoiced ৳2,400, profit ৳2,250, dues ৳2,100 with an October
+  invoice in the 31–60 bucket; no console errors.
+- Next suggested: resellers + commission (needs the user's commission rules), client timeline
+  (bills, payments, tickets, work orders per customer), CSV export for finance reports.
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -755,7 +788,7 @@ with convert-to-customer action), `/plans` (list, new/create form, detail with p
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
 activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login), `/network/onus` (list,
-detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail).
+detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail), `/accounting/expenses`, `/accounting/cash`, `/reports/finance`.
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).

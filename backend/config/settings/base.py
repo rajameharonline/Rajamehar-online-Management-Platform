@@ -34,6 +34,7 @@ LOCAL_APPS = [
         "monitoring",
         "notifications",
         "core",
+        "accounting",
     )
 ]
 INSTALLED_APPS = [

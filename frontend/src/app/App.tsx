@@ -2,6 +2,9 @@
 import { Route, Routes } from 'react-router-dom';
 
 import AppLayout from '../components/layout/AppLayout';
+import CashClosingPage from '../pages/accounting/CashClosingPage';
+import ExpensesPage from '../pages/accounting/ExpensesPage';
+import FinanceReportPage from '../pages/accounting/FinanceReportPage';
 import RequireAuth from '../components/layout/RequireAuth';
 import ConnectionDetailPage from '../pages/connections/ConnectionDetailPage';
 import ConnectionFormPage from '../pages/connections/ConnectionFormPage';
@@ -63,6 +66,9 @@ export default function App() {
           <Route path="/tickets" element={<TicketsListPage />} />
           <Route path="/tickets/new" element={<TicketFormPage />} />
           <Route path="/tickets/:id" element={<TicketDetailPage />} />
+          <Route path="/accounting/expenses" element={<ExpensesPage />} />
+          <Route path="/accounting/cash" element={<CashClosingPage />} />
+          <Route path="/reports/finance" element={<FinanceReportPage />} />
           <Route path="/work-orders" element={<WorkOrdersListPage />} />
           <Route path="/work-orders/:id" element={<WorkOrderDetailPage />} />
           <Route path="/leads" element={<LeadsListPage />} />

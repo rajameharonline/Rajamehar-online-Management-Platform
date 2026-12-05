@@ -18,6 +18,7 @@ api_v1 = [
     path("crm/", include("apps.crm.urls")),
     path("monitoring/", include("apps.monitoring.urls")),
     path("notifications/", include("apps.notifications.urls")),
+    path("accounting/", include("apps.accounting.urls")),
 ]
 urlpatterns = [
     path("admin/", admin.site.urls),

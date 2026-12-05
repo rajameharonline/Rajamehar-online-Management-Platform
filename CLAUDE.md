@@ -235,6 +235,15 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   Toast coverage is now complete across all mutating dialogs/forms in the app.
 - Next suggested: Bengali i18n centralization, Logo component + brand SVGs, mobile breakpoint
   audit — per §10 (Storybook is P2, lowest priority of what's left there).
+- Built Logo component + brand SVG asset. `assets/brand/logo-mark.svg` (navy rounded-square mark,
+  accent-orange "R" monogram — a simple original wordmark/icon made for this project, not any
+  existing company's branding) + `components/ui/Logo.tsx` (`size: sm|md|lg`, `variant: mark|full`,
+  renders the mark via `<img>` plus the "রাজমেহার অনলাইন" wordmark — no svgr plugin in `vite.config.ts`,
+  so it's loaded as a URL asset, not inlined as a component). Replaces the plain-text brand div in
+  `Sidebar` (size sm, white wordmark) and `LoginPage` (size lg, navy wordmark, centered). No backend
+  change. Frontend lint+build clean. Verified with Playwright screenshots at both sizes (login page,
+  dashboard sidebar) — renders correctly, no console errors besides the pre-existing favicon 404.
+- Next suggested: Bengali i18n centralization, mobile breakpoint audit — per §10 (Storybook is P2).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
@@ -297,10 +306,12 @@ Toast is now wired into every mutating dialog/form (`ConnectionActionBar`, `Tick
 comment+status, `PlanDetailPage` add-price, `CredentialsListPage` create, `StaffListPage`
 create + `EditStaffDialog` role-save/activate-deactivate) — see §8 for the final round.
 
+Logo: `assets/brand/logo-mark.svg` + `components/ui/Logo.tsx` (`size`, `variant: mark|full`),
+used in `Sidebar` and `LoginPage` — see §8 for details.
+
 NOT built yet (do these next, in roughly this order):
 - Bengali i18n file (text is inline Bengali in components right now, not centralized —
   PRD §11.1 says texts belong in an i18n file; revisit if English is ever needed)
-- Logo component + actual SVG brand assets (`assets/brand/`) — PageHeader/Sidebar use text only
 - Mobile breakpoints beyond Tailwind defaults (PRD §12.7 responsive rules not yet audited)
 - Storybook (PRD §11.6, marked P2 — lowest priority)
 

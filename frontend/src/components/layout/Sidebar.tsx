@@ -2,6 +2,7 @@
 import { NavLink } from 'react-router-dom';
 
 import { useAuth } from '../../hooks/useAuth';
+import Logo from '../ui/Logo';
 import type { Role } from '../../types';
 
 const LINKS: { to: string; label: string; roles?: Role[] }[] = [
@@ -22,7 +23,9 @@ export default function Sidebar() {
   const { me } = useAuth();
   return (
     <nav className="flex h-full w-56 flex-col bg-navy px-3 py-4 text-white/80">
-      <div className="mb-6 px-2 text-lg font-bold text-white">রাজমেহার অনলাইন</div>
+      <div className="mb-6 px-2">
+        <Logo size="sm" wordmarkClassName="text-white" />
+      </div>
       <ul className="flex flex-col gap-1">
         {LINKS.filter((l) => !l.roles || me?.is_superuser || l.roles.some((r) => me?.roles.includes(r))).map(
           (l) => (

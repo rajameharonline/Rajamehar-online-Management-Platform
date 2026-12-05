@@ -34,15 +34,16 @@ export default function DevicesListPage() {
           {
             key: 'name',
             label: 'নাম',
+            priority: 1,
             cell: (r) => (
               <Link to={`/network/devices/${r.id}`} className="text-primary hover:underline">
                 {r.name}
               </Link>
             ),
           },
-          { key: 'type', label: 'ধরন' },
-          { key: 'mgmt_ip', label: 'IP' },
-          { key: 'is_active', label: 'অবস্থা', cell: (r) => <StatusBadge status={r.is_active ? 'active' : 'suspended'} /> },
+          { key: 'is_active', label: 'অবস্থা', priority: 1, cell: (r) => <StatusBadge status={r.is_active ? 'active' : 'suspended'} /> },
+          { key: 'mgmt_ip', label: 'IP', priority: 2 },
+          { key: 'type', label: 'ধরন', priority: 3 },
         ]}
         rows={rows}
         isLoading={isLoading}

@@ -34,15 +34,16 @@ export default function LeadsListPage() {
           {
             key: 'name',
             label: 'নাম',
+            priority: 1,
             cell: (r) => (
               <Link to={`/leads/${r.id}`} className="text-primary hover:underline">
                 {r.name}
               </Link>
             ),
           },
-          { key: 'phone', label: 'ফোন' },
-          { key: 'source', label: 'উৎস' },
-          { key: 'status', label: 'অবস্থা', cell: (r) => <StatusBadge status={r.status} /> },
+          { key: 'status', label: 'অবস্থা', priority: 1, cell: (r) => <StatusBadge status={r.status} /> },
+          { key: 'phone', label: 'ফোন', priority: 2 },
+          { key: 'source', label: 'উৎস', priority: 3 },
         ]}
         rows={rows}
         isLoading={isLoading}

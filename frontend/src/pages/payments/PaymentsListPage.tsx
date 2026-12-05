@@ -19,15 +19,16 @@ export default function PaymentsListPage() {
           {
             key: 'paid_at',
             label: 'সময়',
+            priority: 1,
             cell: (r) => (
               <Link to={`/payments/${r.id}`} className="text-primary hover:underline">
                 <DateText value={r.paid_at} />
               </Link>
             ),
           },
-          { key: 'method', label: 'মাধ্যম' },
-          { key: 'amount', label: 'পরিমাণ', align: 'right', cell: (r) => <Money value={r.amount} /> },
-          { key: 'status', label: 'অবস্থা', cell: (r) => <StatusBadge status={r.status} /> },
+          { key: 'amount', label: 'পরিমাণ', align: 'right', priority: 1, cell: (r) => <Money value={r.amount} /> },
+          { key: 'status', label: 'অবস্থা', priority: 1, cell: (r) => <StatusBadge status={r.status} /> },
+          { key: 'method', label: 'মাধ্যম', priority: 2 },
         ]}
         rows={rows}
         isLoading={isLoading}

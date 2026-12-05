@@ -379,6 +379,15 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   current layout already works); Storybook (P2, lowest priority). Backend Phase 1 is otherwise
   complete except "verify on real hardware/sandbox" (needs real MikroTik/FreeRADIUS/bKash
   services this sandboxed environment doesn't have).
+- Per-page `Column` priority tuning (§10 NOT-built item done — see §10 for the full list of pages
+  tuned). No backend change. Tests: 65 passing (unchanged). Frontend lint+build clean. Verified
+  with Playwright at 800px (tablet): `CustomersListPage` shows কোড/নাম/অবস্থা/ফোন (phone is
+  priority 2, visible at md as expected), `PlansListPage` correctly hides বিলিং (priority 3) at
+  tablet width — no console errors beyond the pre-existing favicon 404.
+- Next suggested: Bengali i18n centralization (optional, revisit only if English is needed);
+  `FilterBar` bottom-sheet (low priority); Storybook (P2, lowest priority). These three are now
+  the only remaining items on the frontend NOT-built-yet list; backend Phase 1 is complete except
+  "verify on real hardware/sandbox" (needs real external MikroTik/FreeRADIUS/bKash services).
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
@@ -454,6 +463,16 @@ All standalone page-level forms (customers, connections, plans, devices, leads, 
 `FormGrid`/`FormActions`. Only the small create `Dialog` forms (plan add-price, credential create,
 staff create/edit) are still one column — left that way on purpose, dialogs are `max-w-md`.
 
+Per-page `Column` priority tuning (PRD §12.7) applied to every top-level list page beyond
+`InvoicesListPage`: `customers/columns.tsx`, `ConnectionsListPage`, `LeadsListPage`,
+`PaymentsListPage`, `PlansListPage`, `DevicesListPage`, `CredentialsListPage`, `StaffListPage`,
+`TicketsListPage` — each now marks its identity/link column and primary status column
+`priority: 1` (always shown, including the mobile card view), one secondary column `priority: 2`
+(visible from `md`/tablet), and least-important columns `priority: 3` (visible only from `lg`/
+desktop), instead of the old default-all-priority-1. Nested/embedded tables on detail pages
+(customer tabs, invoice line items, payment allocations, plan price history) were left at default
+priority — few columns, lower value. No backend change.
+
 `md`-width icon-rail sidebar (PRD §12.7 "ট্যাবলেট: সাইডবার আইকন রেইল (৬৪px)"): `Sidebar` is now a
 3-state layout — drawer below `md`, a 64px icon-only rail at `md` (tablet), full-width with labels
 at `lg`+ — via overlapping Tailwind breakpoint classes (`md:w-16 lg:w-56`, labels/wordmark/username
@@ -472,7 +491,7 @@ NOT built yet (do these next, in roughly this order):
 - Bengali i18n file (text is inline Bengali in components right now, not centralized —
   PRD §11.1 says texts belong in an i18n file; revisit if English is ever needed)
 - `FilterBar` as a bottom-sheet-with-button (current flex-wrap layout already reflows acceptably,
-  low priority), per-page `Column` priority tuning beyond `InvoicesListPage`
+  low priority)
 - Storybook (PRD §11.6, marked P2 — lowest priority)
 
 ## 9. Pitfalls already hit (avoid repeating)

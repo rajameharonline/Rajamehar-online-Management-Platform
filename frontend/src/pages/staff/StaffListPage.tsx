@@ -59,15 +59,16 @@ export default function StaffListPage() {
           {
             key: 'username',
             label: 'ইউজারনেম',
+            priority: 1,
             cell: (r) => (
               <button type="button" className="text-primary hover:underline" onClick={() => setEditing(r)}>
                 {r.username}
               </button>
             ),
           },
-          { key: 'email', label: 'ইমেইল' },
-          { key: 'roles', label: 'রোল', cell: (r) => r.roles.join(', ') || '—' },
-          { key: 'is_active', label: 'অবস্থা', cell: (r) => <StatusBadge status={r.is_active ? 'active' : 'suspended'} /> },
+          { key: 'is_active', label: 'অবস্থা', priority: 1, cell: (r) => <StatusBadge status={r.is_active ? 'active' : 'suspended'} /> },
+          { key: 'roles', label: 'রোল', priority: 2, cell: (r) => r.roles.join(', ') || '—' },
+          { key: 'email', label: 'ইমেইল', priority: 3 },
         ]}
         rows={rows}
         isLoading={isLoading}

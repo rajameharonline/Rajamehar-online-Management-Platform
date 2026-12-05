@@ -31,15 +31,22 @@ export default function PlansListPage() {
           {
             key: 'name',
             label: 'নাম',
+            priority: 1,
             cell: (r) => (
               <Link to={`/plans/${r.id}`} className="text-primary hover:underline">
                 {r.name}
               </Link>
             ),
           },
-          { key: 'download_kbps', label: 'গতি (kbps)', align: 'right', cell: (r) => `${r.download_kbps}/${r.upload_kbps}` },
-          { key: 'billing_type', label: 'বিলিং' },
-          { key: 'is_active', label: 'অবস্থা', cell: (r) => <StatusBadge status={r.is_active ? 'active' : 'suspended'} /> },
+          { key: 'is_active', label: 'অবস্থা', priority: 1, cell: (r) => <StatusBadge status={r.is_active ? 'active' : 'suspended'} /> },
+          {
+            key: 'download_kbps',
+            label: 'গতি (kbps)',
+            align: 'right',
+            priority: 2,
+            cell: (r) => `${r.download_kbps}/${r.upload_kbps}`,
+          },
+          { key: 'billing_type', label: 'বিলিং', priority: 3 },
         ]}
         rows={rows}
         isLoading={isLoading}

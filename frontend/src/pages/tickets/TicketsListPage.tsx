@@ -32,10 +32,19 @@ export default function TicketsListPage() {
       <FilterBar search={search} onSearchChange={setSearch} />
       <DataTable
         columns={[
-          { key: 'ticket_no', label: 'নং', cell: (r) => <Link to={`/tickets/${r.id}`} className="text-primary hover:underline">{r.ticket_no}</Link> },
-          { key: 'priority', label: 'অগ্রাধিকার', cell: (r) => <StatusBadge status={r.priority} /> },
-          { key: 'sla_due_at', label: 'SLA', cell: (r) => <DateText value={r.sla_due_at} /> },
-          { key: 'status', label: 'অবস্থা', cell: (r) => <StatusBadge status={r.status} /> },
+          {
+            key: 'ticket_no',
+            label: 'নং',
+            priority: 1,
+            cell: (r) => (
+              <Link to={`/tickets/${r.id}`} className="text-primary hover:underline">
+                {r.ticket_no}
+              </Link>
+            ),
+          },
+          { key: 'status', label: 'অবস্থা', priority: 1, cell: (r) => <StatusBadge status={r.status} /> },
+          { key: 'priority', label: 'অগ্রাধিকার', priority: 2, cell: (r) => <StatusBadge status={r.priority} /> },
+          { key: 'sla_due_at', label: 'SLA', priority: 3, cell: (r) => <DateText value={r.sla_due_at} /> },
         ]}
         rows={rows}
         isLoading={isLoading}

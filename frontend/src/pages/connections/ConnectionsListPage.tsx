@@ -34,11 +34,12 @@ export default function ConnectionsListPage() {
           {
             key: 'pppoe_username',
             label: 'ইউজারনেম',
+            priority: 1,
             cell: (r) => <Link to={`/connections/${r.id}`} className="text-primary hover:underline">{r.pppoe_username ?? '—'}</Link>,
           },
-          { key: 'type', label: 'ধরন' },
-          { key: 'sync_status', label: 'সিঙ্ক', cell: (r) => <StatusBadge status={r.sync_status} /> },
-          { key: 'status', label: 'অবস্থা', cell: (r) => <StatusBadge status={r.status} /> },
+          { key: 'status', label: 'অবস্থা', priority: 1, cell: (r) => <StatusBadge status={r.status} /> },
+          { key: 'type', label: 'ধরন', priority: 2 },
+          { key: 'sync_status', label: 'সিঙ্ক', priority: 3, cell: (r) => <StatusBadge status={r.sync_status} /> },
         ]}
         rows={rows}
         isLoading={isLoading}

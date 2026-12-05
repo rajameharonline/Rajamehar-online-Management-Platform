@@ -56,9 +56,9 @@ export default function CredentialsListPage() {
       />
       <DataTable
         columns={[
-          { key: 'vault_key', label: 'ভল্ট কী' },
-          { key: 'kind', label: 'ধরন' },
-          { key: 'updated_at', label: 'আপডেট হয়েছে', cell: (r) => <DateText value={r.updated_at} /> },
+          { key: 'vault_key', label: 'ভল্ট কী', priority: 1 },
+          { key: 'kind', label: 'ধরন', priority: 1 },
+          { key: 'updated_at', label: 'আপডেট হয়েছে', priority: 2, cell: (r) => <DateText value={r.updated_at} /> },
         ]}
         rows={rows}
         isLoading={isLoading}

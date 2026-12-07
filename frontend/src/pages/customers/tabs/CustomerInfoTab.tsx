@@ -2,6 +2,7 @@ import PermissionGate from '../../../components/ui/PermissionGate';
 import type { Customer } from '../../../types';
 import LocationDialog from '../location/LocationDialog';
 import { mapUrl } from '../location/LocationFields';
+import CustomerZoneField from './CustomerZoneField';
 
 export default function CustomerInfoTab({ customer }: { customer: Customer }) {
   const { latitude, longitude } = customer;
@@ -10,6 +11,10 @@ export default function CustomerInfoTab({ customer }: { customer: Customer }) {
       <dl className="grid max-w-md grid-cols-2 gap-3 text-sm">
         <dt className="text-navy/50">ইমেইল</dt>
         <dd>{customer.email || '—'}</dd>
+        <dt className="text-navy/50">জোন</dt>
+        <dd>
+          <CustomerZoneField customer={customer} />
+        </dd>
         <dt className="text-navy/50">ঠিকানা</dt>
         <dd>{customer.address || '—'}</dd>
         <dt className="text-navy/50">লোকেশন</dt>

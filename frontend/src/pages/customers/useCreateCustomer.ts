@@ -9,6 +9,7 @@ interface Input {
   phone: string;
   email: string;
   address: string;
+  zone?: number | null;
   latitude?: string | null;
   longitude?: string | null;
 }

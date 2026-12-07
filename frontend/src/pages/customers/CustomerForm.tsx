@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button';
 import FormActions from '../../components/ui/FormActions';
 import { FormField, TextInput } from '../../components/ui/FormField';
 import FormGrid from '../../components/ui/FormGrid';
+import ZoneSelect from '../../components/ui/ZoneSelect';
 import { ApiError } from '../../api/client';
 import LocationFields, { toPayload } from './location/LocationFields';
 import { useCreateCustomer } from './useCreateCustomer';
@@ -13,6 +14,7 @@ export default function CustomerForm() {
   const navigate = useNavigate();
   const create = useCreateCustomer();
   const [form, setForm] = useState({ customer_code: '', name: '', phone: '', email: '', address: '' });
+  const [zone, setZone] = useState<number | null>(null);
   const [location, setLocation] = useState({ latitude: '', longitude: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -23,7 +25,7 @@ export default function CustomerForm() {
     e.preventDefault();
     setErrors({});
     try {
-      const customer = await create.mutateAsync({ ...form, ...toPayload(location) });
+      const customer = await create.mutateAsync({ ...form, zone, ...toPayload(location) });
       navigate(`/customers/${customer.id}`);
     } catch (err) {
       if (err instanceof ApiError && typeof err.body === 'object' && err.body) {
@@ -47,6 +49,11 @@ export default function CustomerForm() {
         <FormField label="ইমেইল" error={errors.email}>
           <TextInput type="email" value={form.email} onChange={set('email')} />
         </FormField>
+        <div className="sm:col-span-2">
+          <FormField label="জোন / এলাকা" error={errors.zone}>
+            <ZoneSelect value={zone} onChange={setZone} />
+          </FormField>
+        </div>
         <div className="sm:col-span-2">
           <FormField label="ঠিকানা" error={errors.address}>
             <TextInput value={form.address} onChange={set('address')} />

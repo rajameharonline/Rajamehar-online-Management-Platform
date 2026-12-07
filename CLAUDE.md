@@ -158,6 +158,7 @@ Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting
 - [x] Customer documents + geo-location, ticket attachments (private uploads) — see §8
 - [x] Ticket context panel (connection, live status, NAS/ONU/alerts/outage, dues) — PRD §4.3 P0
 - [x] Billing cycle by activation date + daily invoice job (PRD §4.2 P0) — see §6/§8
+- [x] Multi-branch / zone / POP management (PRD §4.1 P1) — see §8
 - [ ] Resellers + commission (**PRD §15 open question — ask the user how commission works**)
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 
@@ -985,6 +986,27 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: zone/POP management UI (P1), customer invoice email (no SMS provider yet), network
   map (P1). Blocked on the user: reseller commission rules, SMS provider, hardware verification.
 
+- Zone / POP management (PRD §4.1 P1 "মাল্টি-ব্রাঞ্চ/জোন ও POP ম্যানেজমেন্ট"). No model change (the `Zone`
+  tree already existed: branch → pop → area). `apps/customers/zones.py`: `descendant_ids`,
+  `validate_parent` (a branch holds POPs/areas, a POP holds areas, an area
+  nothing; no cycles; type change refused if existing children no longer fit), `zone_stats()`
+  (customers, active connections, devices, open-invoice dues, rolled up to ancestors; a few
+  aggregate queries, tree walked in Python since zones are few), `delete_zone` (only empty zones).
+  API `/api/v1/customers/zones/` (`zone_views.ZoneViewSet`, unpaginated): read for office roles +
+  technician (technician gets `stats: null`), write admin only, audited; delete 409 when not empty;
+  duplicate name under the same parent 400. `?zone=<id>` on `/customers/` and `/customers/export/`
+  includes the zone's descendants. Zones are exposed by internal `id` (existing `Customer.zone` and
+  `Device.zone` already use the pk). Frontend: `hooks/useZones.ts` (`flattenZones` with path),
+  `components/ui/ZoneSelect.tsx`, `pages/zones/{ZonesPage,ZoneDialog}` (`/zones`, sidebar "জোন / POP",
+  new `mapPin` icon), zone picker on the customer form, zone filter on the customer list (URL
+  `?zone=`, zone names link there), `CustomerZoneField` on the info tab (move customer, audited
+  PATCH). Tests: 125 passing (`apps/customers/tests/test_zones.py`). Ruff/black/migrations/OpenAPI
+  clean. Verified with Playwright: create POP under a branch, branch-under-POP refused, non-empty
+  delete refused, branch filter shows only its customers, move customer → counts update, 390px cards.
+- Next suggested: customer invoice email (no SMS provider yet), network map (customers with
+  location + devices, P1), zone filter on connections/devices lists. Blocked on the user: reseller
+  commission rules, SMS provider, hardware verification.
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -1015,7 +1037,7 @@ with convert-to-customer action), `/plans` (list, new/create form, detail with p
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
 activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login), `/network/onus` (list,
-detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail), `/accounting/expenses`, `/accounting/cash`, `/reports/finance`, `/reports/usage` (top users) + usage graph on connection detail, `/invoices/:id/print` + `/payments/:id/receipt` (printable, no AppLayout), ticket context panel on ticket detail.
+detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail), `/accounting/expenses`, `/accounting/cash`, `/reports/finance`, `/reports/usage` (top users) + usage graph on connection detail, `/invoices/:id/print` + `/payments/:id/receipt` (printable, no AppLayout), ticket context panel on ticket detail, `/zones` (branch/POP/area tree with stats; zone picker + filter on customers).
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).

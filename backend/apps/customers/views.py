@@ -59,7 +59,9 @@ class CustomerViewSet(AuditedMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         p = self.request.query_params
-        return customers_queryset(p.get("search", ""), p.get("status", ""))
+        zone = p.get("zone", "")
+        zone_id = int(zone) if zone.isdigit() else None
+        return customers_queryset(p.get("search", ""), p.get("status", ""), zone_id)
 
     def perform_destroy(self, instance):  # soft delete only
         instance.deleted_at = timezone.now()
@@ -67,7 +69,11 @@ class CustomerViewSet(AuditedMixin, viewsets.ModelViewSet):
         self.audit_delete(instance)
 
     @extend_schema(
-        parameters=[OpenApiParameter("search", str), OpenApiParameter("status", str)],
+        parameters=[
+            OpenApiParameter("search", str),
+            OpenApiParameter("status", str),
+            OpenApiParameter("zone", int),
+        ],
         responses={(200, "text/csv"): OpenApiTypes.STR},
     )
     @action(detail=False, methods=["get"], url_path="export")

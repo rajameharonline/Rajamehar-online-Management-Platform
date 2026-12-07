@@ -41,3 +41,21 @@ export interface Staff {
   last_login: string | null;
   date_joined: string;
 }
+
+export type ZoneType = 'branch' | 'pop' | 'area';
+
+export interface ZoneStats {
+  customers: number;
+  active_connections: number;
+  devices: number;
+  dues: string;
+}
+
+export interface Zone {
+  id: number;
+  name: string;
+  type: ZoneType;
+  parent: number | null;
+  stats: ZoneStats | null;
+  created_at: string;
+}

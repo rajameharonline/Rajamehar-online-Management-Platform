@@ -18,7 +18,7 @@ export interface Paginated<T> {
   results: T[];
 }
 
-export type ConnectionStatus = 'pending' | 'active' | 'suspended' | 'disconnected';
+export type ConnectionStatus = 'pending' | 'active' | 'suspended' | 'disconnected' | 'terminated';
 export type InvoiceStatus = 'draft' | 'issued' | 'partial' | 'paid' | 'void';
 export type TicketStatus = 'open' | 'in_progress' | 'escalated' | 'resolved' | 'closed';
 export type TicketPriority = 'low' | 'medium' | 'high' | 'critical';

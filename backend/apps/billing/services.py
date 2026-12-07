@@ -32,7 +32,8 @@ def post_ledger(customer, entry_type, ref_table, ref_id, debit=Decimal("0"), cre
 def generate_invoice(connection: Connection, month: date) -> tuple[Invoice, bool]:
     """Create the invoice for (connection, month); returns (invoice, created). Idempotent."""
     month = month.replace(day=1)
-    existing = Invoice.objects.filter(connection=connection, period_month=month).first()
+    regular = Invoice.objects.filter(kind=Invoice.Kind.REGULAR)
+    existing = regular.filter(connection=connection, period_month=month).first()
     if existing:
         return existing, False
     price = price_on(connection.plan, month)
@@ -52,7 +53,7 @@ def generate_invoice(connection: Connection, month: date) -> tuple[Invoice, bool
                 due_date=month + timedelta(days=DUE_DAYS),
             )
     except IntegrityError:  # concurrent run created it first
-        return Invoice.objects.get(connection=connection, period_month=month), False
+        return regular.get(connection=connection, period_month=month), False
     InvoiceLine.objects.create(
         invoice=invoice,
         description=f"{connection.plan.name} {month:%Y-%m}",

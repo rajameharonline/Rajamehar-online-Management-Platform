@@ -24,7 +24,11 @@ def build_state(conn: Connection) -> SubscriberState:
 
 
 def _push(conn: Connection) -> None:
-    removing = conn.status in (Connection.Status.DISCONNECTED, Connection.Status.PENDING)
+    removing = conn.status in (
+        Connection.Status.DISCONNECTED,
+        Connection.Status.TERMINATED,
+        Connection.Status.PENDING,
+    )
     for prov in get_provisioners():
         if prov.name == "mikrotik" and not (conn.nas and conn.nas.credential):
             raise DeviceUnavailable("connection has no NAS with API credential")

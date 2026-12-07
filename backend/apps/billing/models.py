@@ -14,6 +14,10 @@ class Invoice(PublicIdModel, TimeStampedModel):
         PAID = "paid"
         VOID = "void"
 
+    class Kind(models.TextChoices):
+        REGULAR = "regular"  # the one monthly bill per connection
+        PRORATA = "prorata"  # extra charge for a mid-month plan upgrade
+
     invoice_no = models.CharField(max_length=30, unique=True)
     customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT)
     connection = models.ForeignKey("connections.Connection", on_delete=models.PROTECT)
@@ -25,11 +29,14 @@ class Invoice(PublicIdModel, TimeStampedModel):
     paid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     due_date = models.DateField()
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ISSUED)
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.REGULAR)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["connection", "period_month"], name="uniq_invoice_connection_month"
+                fields=["connection", "period_month"],
+                condition=models.Q(kind="regular"),
+                name="uniq_invoice_connection_month",
             )
         ]
         indexes = [models.Index(fields=["customer", "status"]), models.Index(fields=["due_date"])]

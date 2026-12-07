@@ -16,6 +16,7 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   cancelled: { label: 'বাতিল', tone: 'neutral' },
   suspended: { label: 'সাসপেন্ড', tone: 'warning' },
   disconnected: { label: 'সংযোগ বিচ্ছিন্ন', tone: 'danger' },
+  terminated: { label: 'স্থায়ীভাবে বন্ধ', tone: 'neutral' },
   pending: { label: 'অপেক্ষমাণ', tone: 'neutral' },
   draft: { label: 'ড্রাফট', tone: 'neutral' },
   issued: { label: 'ইস্যুকৃত', tone: 'info' },

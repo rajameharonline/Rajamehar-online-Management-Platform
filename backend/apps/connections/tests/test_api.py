@@ -108,3 +108,55 @@ def test_api_exposes_nas_password_and_sync_fields(setup):
     assert conn.nas_id == nas.pk
     assert conn.pppoe_password == "s3cret!"
     assert len(conn.password_ref) >= 100  # Fernet ciphertext, never the plain password
+
+
+def test_terminate_only_disconnected_without_dues_releases_mac_and_onu(setup):
+    from datetime import date
+
+    from apps.billing.models import Invoice
+    from apps.connections.models import Connection, ConnectionMac
+    from apps.core.models import AuditLog
+    from apps.network.models import Onu
+
+    cust, plan = setup
+    admin = client_for("admin")
+    cid = create(admin, cust, plan, "t1").json()["id"]
+    base = f"/api/v1/connections/{cid}"
+    admin.post(f"{base}/macs/", {"mac": "aa:bb:cc:00:00:01"}, format="json")
+    conn = Connection.objects.get(public_id=cid)
+    Onu.objects.create(serial="S1", connection=conn)
+    admin.post(f"{base}/activate/", {"reason": "x"})
+    assert (
+        admin.post(f"{base}/terminate/", {"reason": "left"}).status_code == 409
+    )  # not disconnected
+    admin.post(f"{base}/disconnect/", {"reason": "left"})
+    inv = Invoice.objects.create(
+        invoice_no="I1",
+        customer=cust,
+        connection=conn,
+        period_month=date(2026, 12, 1),
+        subtotal=100,
+        total=100,
+        due_date=date(2026, 12, 10),
+        status="issued",
+    )
+    r = admin.post(f"{base}/terminate/", {"reason": "left"})
+    assert r.status_code == 409 and "unpaid" in r.json()["detail"]
+    Invoice.objects.filter(pk=inv.pk).update(status="paid")
+    assert client_for("billing").post(f"{base}/terminate/", {"reason": "x"}).status_code == 403
+    assert admin.post(f"{base}/terminate/", {}).status_code == 400  # reason required
+    r = admin.post(f"{base}/terminate/", {"reason": "left the area"})
+    assert r.status_code == 200 and r.json()["status"] == "terminated"
+    assert not ConnectionMac.objects.filter(is_active=True).exists()
+    assert Onu.objects.get().connection is None
+    assert AuditLog.objects.filter(action="terminate").exists()
+    # final state: nothing reopens it and the freed MAC can go to another connection
+    assert admin.post(f"{base}/activate/", {"reason": "x"}).status_code == 409
+    assert (
+        admin.post(f"{base}/macs/", {"mac": "aa:bb:cc:00:00:02"}, format="json").status_code == 409
+    )
+    other = create(admin, cust, plan, "t2").json()["id"]
+    r = admin.post(
+        f"/api/v1/connections/{other}/macs/", {"mac": "aa:bb:cc:00:00:01"}, format="json"
+    )
+    assert r.status_code == 201

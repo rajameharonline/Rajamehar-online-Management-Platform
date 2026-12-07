@@ -21,6 +21,7 @@ class Connection(PublicIdModel, TimeStampedModel):
         ACTIVE = "active"
         SUSPENDED = "suspended"
         DISCONNECTED = "disconnected"
+        TERMINATED = "terminated"  # final: account closed, MACs/ONU released, never reopened
 
     class SyncStatus(models.TextChoices):
         PENDING = "pending"
@@ -87,3 +88,26 @@ class StatusHistory(AppendOnlyModel):
     reason = models.CharField(max_length=200, blank=True)
     changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
     changed_at = models.DateTimeField(default=timezone.now)
+
+
+class PlanChange(AppendOnlyModel):
+    """One row per plan upgrade/downgrade with its pro-rata effect (PRD §4.1)."""
+
+    connection = models.ForeignKey(
+        Connection, on_delete=models.PROTECT, related_name="plan_changes"
+    )
+    from_plan = models.ForeignKey("plans.Plan", on_delete=models.PROTECT, related_name="+")
+    to_plan = models.ForeignKey("plans.Plan", on_delete=models.PROTECT, related_name="+")
+    changed_at = models.DateTimeField(default=timezone.now)
+    days_remaining = models.PositiveSmallIntegerField(default=0)
+    days_in_month = models.PositiveSmallIntegerField(default=0)
+    # signed: > 0 charged on a pro-rata invoice, < 0 proposed as a credit note, 0 nothing billed
+    prorata_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    invoice = models.ForeignKey(
+        "billing.Invoice", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    adjustment = models.ForeignKey(
+        "billing.Adjustment", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    reason = models.CharField(max_length=200)
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)

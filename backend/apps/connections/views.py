@@ -1,20 +1,27 @@
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from drf_spectacular.utils import extend_schema
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.billing.prorata import PlanChangeError, quote
+from apps.billing.prorata import change_plan as do_change_plan
 from apps.connections.models import Connection
 from apps.connections.provisioning import enqueue_sync
 from apps.connections.serializers import (
     ConnectionSerializer,
     MacSerializer,
+    PlanChangeRequestSerializer,
+    PlanChangeSerializer,
+    PlanQuoteSerializer,
     StatusChangeSerializer,
 )
-from apps.connections.services import change_status
+from apps.connections.services import TerminateError, change_status, terminate
 from apps.core.services import audit
 from apps.monitoring.selectors import with_online_status
+from apps.plans.models import Plan
 from common.audit_mixin import AuditedMixin
 from common.permissions import ADMIN, BILLING, NOC, SUPPORT, HasRole
 
@@ -28,10 +35,17 @@ ALLOWED_TRANSITIONS = {
 class ConnectionViewSet(AuditedMixin, viewsets.ModelViewSet):
     serializer_class = ConnectionSerializer
     permission_classes = [HasRole]
-    allowed_roles = [ADMIN, BILLING, SUPPORT, NOC]
     lookup_field = "public_id"
     http_method_names = ["get", "post", "patch", "head", "options"]  # no delete: disconnect instead
     entity = "connection"
+
+    @property
+    def allowed_roles(self):
+        if self.action == "terminate":
+            return [ADMIN]  # irreversible
+        if self.action in ("change_plan", "plan_quote"):
+            return [ADMIN, BILLING]  # money
+        return [ADMIN, BILLING, SUPPORT, NOC]
 
     def get_queryset(self):
         qs = with_online_status(
@@ -98,10 +112,84 @@ class ConnectionViewSet(AuditedMixin, viewsets.ModelViewSet):
     def disconnect(self, request, public_id=None):
         return self._transition(request, "disconnect")
 
+    @extend_schema(request=StatusChangeSerializer)
+    @action(detail=True, methods=["post"])
+    def terminate(self, request, public_id=None):
+        conn = self.get_object()
+        ser = StatusChangeSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        reason = ser.validated_data["reason"]
+        try:
+            conn = terminate(conn, reason, by=request.user)
+        except TerminateError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        audit(request.user, "terminate", self.entity, conn.public_id, {"reason": reason})
+        return Response(self.get_serializer(conn).data)
+
+    def _plan_or_404(self, plan_id):
+        return get_object_or_404(Plan, pk=plan_id, deleted_at__isnull=True)
+
+    @extend_schema(
+        parameters=[OpenApiParameter("plan", int, required=True)], responses=PlanQuoteSerializer
+    )
+    @action(detail=True, methods=["get"], url_path="plan-quote")
+    def plan_quote(self, request, public_id=None):
+        conn = self.get_object()
+        try:
+            plan = self._plan_or_404(int(request.query_params.get("plan", "")))
+            q = quote(conn, plan)
+        except ValueError:
+            return Response({"detail": "plan is required"}, status=400)
+        except PlanChangeError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        data = {
+            "plan": plan.pk,
+            "plan_name": plan.name,
+            "billed_this_month": q["regular_invoice"] is not None,
+            **{k: q[k] for k in ("days_remaining", "days_in_month", "net", "vat", "total")},
+        }
+        return Response(PlanQuoteSerializer(data).data)
+
+    @extend_schema(request=PlanChangeRequestSerializer, responses=PlanChangeSerializer)
+    @action(detail=True, methods=["post"], url_path="change-plan")
+    def change_plan(self, request, public_id=None):
+        conn = self.get_object()
+        ser = PlanChangeRequestSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        plan = self._plan_or_404(ser.validated_data["plan"])
+        try:
+            change = do_change_plan(conn, plan, ser.validated_data["reason"], by=request.user)
+        except PlanChangeError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        audit(
+            request.user,
+            "change_plan",
+            self.entity,
+            conn.public_id,
+            {
+                "from": change.from_plan.name,
+                "to": plan.name,
+                "prorata": change.prorata_amount,
+                "reason": change.reason,
+            },
+        )
+        return Response(PlanChangeSerializer(change).data, status=201)
+
+    @extend_schema(responses=PlanChangeSerializer(many=True))
+    @action(detail=True, methods=["get"], url_path="plan-changes")
+    def plan_changes(self, request, public_id=None):
+        conn = self.get_object()
+        qs = conn.plan_changes.select_related(
+            "from_plan", "to_plan", "invoice", "adjustment", "changed_by"
+        ).order_by("-changed_at")[:50]
+        return Response(PlanChangeSerializer(qs, many=True).data)
+
     @extend_schema(request=MacSerializer, responses=MacSerializer)
     @action(detail=True, methods=["post"])
     def macs(self, request, public_id=None):
         conn = self.get_object()
+        if conn.status == Connection.Status.TERMINATED:
+            return Response({"detail": "connection is terminated"}, status=409)
         ser = MacSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         try:

@@ -7,7 +7,7 @@ export function useConnection(id: string) {
   return useQuery({ queryKey: ['connection', id], queryFn: () => api<Connection>(`/connections/${id}/`) });
 }
 
-type Action = 'activate' | 'suspend' | 'disconnect';
+export type Action = 'activate' | 'suspend' | 'disconnect' | 'terminate';
 
 export function useConnectionAction(id: string) {
   const qc = useQueryClient();

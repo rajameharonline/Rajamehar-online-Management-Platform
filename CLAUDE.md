@@ -147,8 +147,8 @@ Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting
 - [x] Monthly usage + daily traffic graph + top users from RADIUS accounting (PRD §5.2 P0)
 - [x] Invoice + money-receipt PDF (print pages, browser Save-as-PDF) — see §8
 - [x] Customer CSV import/export (PRD §4.1) — see §8
-- [ ] Other P0 gaps found in PRD §4: plan change
-  with pro-rata, customer documents/geo-location, Terminated status, ticket attachments
+- [x] Terminated connection status + plan upgrade/downgrade with pro-rata (PRD §4.1) — see §8
+- [ ] Other P0 gaps found in PRD §4: customer documents/geo-location, ticket attachments
 - [ ] Resellers + commission (**PRD §15 open question — ask the user how commission works**)
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 
@@ -862,6 +862,51 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
     no console errors.
 - Next suggested: plan change with pro-rata (PRD §4.1), Terminated status, ticket attachments,
   customer documents/geo-location.
+
+- Terminated status + plan change with pro-rata (PRD §4.1 P0).
+  - **Terminated:** new `Connection.Status.TERMINATED` (migration `connections/0004`).
+    - `connections.services.terminate` only accepts a **disconnected** connection with **no open
+      invoices**. Dues must be collected, or waived through an approved adjustment, first.
+    - It deactivates the connection's MACs and unbinds its ONUs, so the hardware can be reused.
+    - Provisioning removes the user from the devices, as for disconnected.
+    - `POST /connections/<id>/terminate/` requires `reason`, is admin only, returns 409 with the
+      cause, and is audited.
+    - It is final: no action leaves `terminated`, and `macs/` returns 409.
+    - Frontend: "স্থায়ীভাবে বন্ধ করুন" (admin only) on a disconnected connection, with a warning in
+      the confirm dialog; badge `terminated`.
+  - **Plan change:**
+    - `billing.Invoice.kind` regular/prorata (migration `billing/0004_invoice_kind`). The
+      unique (connection, month) constraint now only applies to `regular`; `generate_invoice`
+      filters on regular.
+    - New `connections.PlanChange` (AppendOnly, migration `0005`): from/to plan, days
+      remaining/in month, signed `prorata_amount`, invoice/adjustment FK, reason, changed_by.
+      Registered in admin read-only.
+    - Service `apps/billing/prorata.py`:
+      - `quote()` and `change_plan()`, row-locked. Allowed only for pending/active/suspended;
+        refuses the same plan or an inactive plan.
+      - If the month's regular invoice exists: difference = (new − old price) × days left
+        (today included) / days in month, plus the VAT difference at each price's own rate.
+      - Upgrade: a separate `prorata` invoice `INV-YYYYMM-<conn>-P<n>`, due in 10 days, with a
+        ledger debit; payments, dues and auto-suspend treat it like any bill.
+      - Downgrade: a pending `credit_note` Adjustment on the regular invoice. Like every credit,
+        it only reaches the ledger after another admin approves it (maker-checker).
+      - No regular invoice yet this month: nothing is billed; the next monthly invoice uses the
+        new plan.
+      - Re-syncs the NAS/RADIUS profile if active or suspended.
+    - Plan can no longer be changed through PATCH (400, use the action).
+    - API (admin/billing): `GET /connections/<id>/plan-quote/?plan=`,
+      `POST .../change-plan/` {plan, reason} (audited `change_plan`), `GET .../plan-changes/`.
+    - Frontend: `pages/connections/plan/{ChangePlanDialog (live server quote: days, charge or
+      credit), PlanChangesSection, usePlanChange}` on connection detail (admin/billing).
+  - Tests: 117 passing (1 new terminate test in `apps/connections/tests/test_api.py`, 3 new in
+    `apps/billing/tests/test_prorata.py`: exact amounts incl. VAT, monthly job uniqueness, next
+    month at the new price, downgrade credit pending, unbilled month, refusals, API RBAC, PATCH
+    blocked, history). Ruff, black, migrations and OpenAPI checks are clean.
+  - Verified with Playwright: on Dec 7, 10M (৳500) → 20M (৳800) quoted 25/31 days, ৳254.04;
+    confirmed → pro-rata invoice P1 + history row; disconnect → terminate refused with the
+    unpaid-dues toast; no console errors.
+- Next suggested: ticket attachments + customer documents/geo-location (PRD §4.1/§4.3; need
+  file storage); resellers still need the user's commission rules.
 
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.

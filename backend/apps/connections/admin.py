@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.connections.models import Connection, ConnectionMac, StatusHistory
+from apps.connections.models import Connection, ConnectionMac, PlanChange, StatusHistory
 from common.admin import ReadOnlyAdminMixin
 
 
@@ -28,3 +28,9 @@ class ConnectionAdmin(admin.ModelAdmin):
 class StatusHistoryAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     list_display = ["connection", "from_status", "to_status", "reason", "changed_by", "changed_at"]
     list_filter = ["to_status"]
+
+
+@admin.register(PlanChange)
+class PlanChangeAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ["connection", "from_plan", "to_plan", "prorata_amount", "changed_at"]
+    list_select_related = ["connection", "from_plan", "to_plan"]

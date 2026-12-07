@@ -78,3 +78,27 @@ def restore_paid(today: date, customer=None) -> int:
             change_status(conn, Connection.Status.ACTIVE, AUTO_RESTORE_REASON)
             count += 1
     return count
+
+
+class TerminateError(Exception):
+    pass
+
+
+@transaction.atomic
+def terminate(connection: Connection, reason: str, by=None) -> Connection:
+    """Close a disconnected connection for good (PRD §4.1 lifecycle's last step).
+
+    Refused while the connection still has open invoices: collect, or waive through an approved
+    adjustment, first. Registered MACs are deactivated and bound ONUs released so the hardware
+    can be reused by another customer; history and invoices stay.
+    """
+    from apps.network.models import Onu
+
+    conn = Connection.objects.select_for_update().get(pk=connection.pk)
+    if conn.status != Connection.Status.DISCONNECTED:
+        raise TerminateError("only a disconnected connection can be terminated")
+    if Invoice.objects.filter(connection=conn, status__in=OPEN).exists():
+        raise TerminateError("connection has unpaid invoices")
+    conn.macs.filter(is_active=True).update(is_active=False)
+    Onu.objects.filter(connection=conn).update(connection=None)
+    return change_status(conn, Connection.Status.TERMINATED, reason, by=by)

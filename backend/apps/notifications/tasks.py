@@ -1,5 +1,7 @@
 from celery import shared_task
+from django.utils import timezone
 
+from apps.notifications.customer import send_due_reminders
 from apps.notifications.services import send_message
 from integrations.notify import DeliveryError
 
@@ -13,3 +15,8 @@ from integrations.notify import DeliveryError
 )
 def send_message_task(message_id: int) -> None:
     send_message(message_id)
+
+
+@shared_task
+def send_due_reminders_task() -> int:
+    return send_due_reminders(timezone.localdate())

@@ -59,3 +59,19 @@ export interface Zone {
   stats: ZoneStats | null;
   created_at: string;
 }
+
+export interface NotificationMessage {
+  id: number;
+  channel: 'email' | 'sms';
+  template_code: string;
+  to_addr: string;
+  subject: string;
+  status: 'queued' | 'sent' | 'failed';
+  attempts: number;
+  error: string;
+  sent_at: string | null;
+  created_at: string;
+  customer: string | null;
+  customer_name: string | null;
+  customer_code: string | null;
+}

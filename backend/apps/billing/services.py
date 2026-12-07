@@ -77,6 +77,9 @@ def generate_invoice(connection: Connection, month: date) -> tuple[Invoice, bool
         invoice.pk,
         debit=invoice.total,
     )
+    from apps.notifications.customer import invoice_issued
+
+    invoice_issued(invoice)
     return invoice, True
 
 

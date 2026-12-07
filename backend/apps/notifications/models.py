@@ -32,6 +32,19 @@ class Message(TimeStampedModel):
     attempts = models.PositiveIntegerField(default=0)
     sent_at = models.DateTimeField(null=True, blank=True)
     error = models.CharField(max_length=300, blank=True)
+    # "<event>:<ref>" for automatic customer messages, so re-running a job never sends twice;
+    # blank for staff-triggered resends and staff alerts
+    dedupe_key = models.CharField(max_length=100, blank=True)
 
     class Meta:
-        indexes = [models.Index(fields=["status", "created_at"])]
+        indexes = [
+            models.Index(fields=["status", "created_at"]),
+            models.Index(fields=["customer", "created_at"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["channel", "dedupe_key"],
+                condition=~models.Q(dedupe_key=""),
+                name="uniq_message_dedupe",
+            )
+        ]

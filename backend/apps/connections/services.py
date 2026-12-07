@@ -52,6 +52,9 @@ def suspend_overdue(today: date) -> int:
     count = 0
     for conn in conns:
         change_status(conn, Connection.Status.SUSPENDED, AUTO_SUSPEND_REASON)
+        from apps.notifications.customer import suspended
+
+        suspended(conn, conn.history.order_by("-id").values_list("pk", flat=True).first())
         count += 1
     return count
 

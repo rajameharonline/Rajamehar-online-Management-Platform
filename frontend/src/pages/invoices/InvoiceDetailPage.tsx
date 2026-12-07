@@ -3,10 +3,12 @@ import { Link, useParams } from 'react-router-dom';
 import PageHeader from '../../components/layout/PageHeader';
 import DataTable from '../../components/table/DataTable';
 import { DateText, Money } from '../../components/ui/format';
+import PermissionGate from '../../components/ui/PermissionGate';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import StatusBadge from '../../components/ui/StatusBadge';
 import AdjustmentsSection from './AdjustmentsSection';
 import PayLinksSection from './PayLinksSection';
+import SendInvoiceButton from './SendInvoiceButton';
 import { useInvoice } from './useInvoice';
 
 export default function InvoiceDetailPage() {
@@ -22,9 +24,14 @@ export default function InvoiceDetailPage() {
         title={invoice.invoice_no}
         breadcrumbs={['ইনভয়েস']}
         actions={
-          <Link to={`/invoices/${invoice.id}/print`} className="text-sm font-medium text-primary hover:underline">
-            প্রিন্ট / PDF
-          </Link>
+          <div className="flex items-center gap-4">
+            <PermissionGate roles={['admin', 'billing']}>
+              <SendInvoiceButton invoiceId={invoice.id} />
+            </PermissionGate>
+            <Link to={`/invoices/${invoice.id}/print`} className="text-sm font-medium text-primary hover:underline">
+              প্রিন্ট / PDF
+            </Link>
+          </div>
         }
       />
       <div className="mb-4 flex flex-wrap gap-6 rounded-lg border border-navy/10 bg-white p-4 text-sm">

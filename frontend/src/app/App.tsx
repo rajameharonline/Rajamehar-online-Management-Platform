@@ -25,6 +25,7 @@ import IncidentsListPage from '../pages/monitoring/IncidentsListPage';
 import MacMismatchListPage from '../pages/monitoring/MacMismatchListPage';
 import CredentialsListPage from '../pages/network/CredentialsListPage';
 import ZonesPage from '../pages/zones/ZonesPage';
+import MessagesPage from '../pages/notifications/MessagesPage';
 import DeviceDetailPage from '../pages/network/DeviceDetailPage';
 import DeviceFormPage from '../pages/network/DeviceFormPage';
 import DevicesListPage from '../pages/network/DevicesListPage';
@@ -91,6 +92,7 @@ export default function App() {
           <Route path="/network/onus/:id" element={<OnuDetailPage />} />
           <Route path="/network/credentials" element={<CredentialsListPage />} />
           <Route path="/zones" element={<ZonesPage />} />
+          <Route path="/notifications" element={<MessagesPage />} />
           <Route path="/staff" element={<StaffListPage />} />
           <Route path="/monitoring/alerts" element={<AlertsListPage />} />
           <Route path="/monitoring/incidents" element={<IncidentsListPage />} />

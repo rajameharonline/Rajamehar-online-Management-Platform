@@ -25,6 +25,8 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   void: { label: 'বাতিল', tone: 'neutral' },
   success: { label: 'সফল', tone: 'success' },
   failed: { label: 'ব্যর্থ', tone: 'danger' },
+  queued: { label: 'সারিতে', tone: 'neutral' },
+  sent: { label: 'পাঠানো হয়েছে', tone: 'success' },
   refunded: { label: 'ফেরত', tone: 'neutral' },
   open: { label: 'খোলা', tone: 'info' },
   in_progress: { label: 'চলছে', tone: 'warning' },

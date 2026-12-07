@@ -159,6 +159,7 @@ Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting
 - [x] Ticket context panel (connection, live status, NAS/ONU/alerts/outage, dues) — PRD §4.3 P0
 - [x] Billing cycle by activation date + daily invoice job (PRD §4.2 P0) — see §6/§8
 - [x] Multi-branch / zone / POP management (PRD §4.1 P1) — see §8
+- [x] Customer email notices: invoice, payment, due reminder, suspension (PRD §4.2 P0; SMS waits for a provider) — see §8
 - [ ] Resellers + commission (**PRD §15 open question — ask the user how commission works**)
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 
@@ -1007,6 +1008,32 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   location + devices, P1), zone filter on connections/devices lists. Blocked on the user: reseller
   commission rules, SMS provider, hardware verification.
 
+- Customer notifications (PRD §4.2 P0 "SMS/WhatsApp/ইমেইল নোটিফিকেশন"; email now, SMS once a provider
+  adapter is added to `NOTIFICATION_CHANNELS` — no caller changes needed).
+  `apps/notifications/customer.py` `notify_customer(customer, event, ctx, dedupe_ref)`: queues one
+  `Message` per channel in `CUSTOMER_NOTIFY_CHANNELS` that has an adapter and an address on the
+  customer (email → `email`, sms → `phone`); delivery/retries/dead letter unchanged (`send_message`).
+  New `Message.dedupe_key` ("<event>:<ref>", partial unique with channel; migration
+  `notifications/0002`) so re-run jobs never send twice; blank for staff resends. Events (enable via
+  `CUSTOMER_NOTIFY_EVENTS`): `invoice_issued` (from `generate_invoice`, new invoices only),
+  `payment_received` (from `settle_payment`), `due_reminder` (beat 10:00 daily,
+  `DUE_REMINDER_DAYS`=3 before due, once per invoice), `suspended` (from `suspend_overdue`, per history
+  row). Templates in `templates.py` (Bengali, short = future SMS text). **Pay-link tokens are never
+  put in a message** (bodies are stored; PayLink keeps only the hash). `render(code, /, **ctx)` —
+  positional-only because ctx has a `code` key. API: `GET /api/v1/notifications/messages/?status=
+  &channel=&template=&customer=&audience=customer&search=` (admin/billing/support; no body in the
+  list), `POST .../<id>/retry/` (admin, failed only → 409, audited), `POST /api/v1/billing/invoices/
+  <id>/notify/` (admin/billing, resend, 409 if no address/channel, audited). Env vars in
+  `.env.example`. Frontend: `pages/notifications/MessagesPage` (`/notifications`, গ্রাহক/ব্যর্থ/সব tabs,
+  retry for admin; sidebar "নোটিফিকেশন", new `mail` icon), `pages/invoices/SendInvoiceButton` on
+  invoice detail, badges queued/sent. Tests: 128 passing (`apps/notifications/tests/
+  test_customer_notify.py`). Ruff/black/migrations/OpenAPI clean. Verified with Playwright + the
+  file email backend: invoice email with correct Bengali subject/body, resend, failed → retry → sent;
+  no console errors.
+- Next suggested: network map (customers with location + devices, P1), zone filter on
+  connections/devices, CSAT after ticket close (P1). Blocked on the user: reseller commission
+  rules, SMS provider, hardware verification.
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -1037,7 +1064,7 @@ with convert-to-customer action), `/plans` (list, new/create form, detail with p
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
 activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login), `/network/onus` (list,
-detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail), `/accounting/expenses`, `/accounting/cash`, `/reports/finance`, `/reports/usage` (top users) + usage graph on connection detail, `/invoices/:id/print` + `/payments/:id/receipt` (printable, no AppLayout), ticket context panel on ticket detail, `/zones` (branch/POP/area tree with stats; zone picker + filter on customers).
+detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail), `/accounting/expenses`, `/accounting/cash`, `/reports/finance`, `/reports/usage` (top users) + usage graph on connection detail, `/invoices/:id/print` + `/payments/:id/receipt` (printable, no AppLayout), ticket context panel on ticket detail, `/zones` (branch/POP/area tree with stats; zone picker + filter on customers), `/notifications` (message log + retry), invoice resend button.
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).

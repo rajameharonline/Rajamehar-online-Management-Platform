@@ -55,6 +55,9 @@ def settle_payment(payment: Payment, gateway_verified: bool = False) -> Payment:
         credit=payment.amount,
     )
     restore_paid(timezone.localdate(), customer=payment.customer)  # PRD §4.2: auto-restore
+    from apps.notifications.customer import payment_received
+
+    payment_received(payment)
     return payment
 
 

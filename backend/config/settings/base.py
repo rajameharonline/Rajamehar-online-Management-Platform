@@ -176,6 +176,20 @@ CELERY_BEAT_SCHEDULE["verify-pending-bkash"] = {
 }
 # Notifications: channel -> adapter. Add "sms" here once a provider adapter exists.
 NOTIFICATION_CHANNELS = {"email": "integrations.notify.email.EmailSender"}
+# Customer notices (apps/notifications/customer.py): channels tried in order, events enabled
+CUSTOMER_NOTIFY_CHANNELS = [c for c in env("CUSTOMER_NOTIFY_CHANNELS", "email").split(",") if c]
+CUSTOMER_NOTIFY_EVENTS = [
+    e
+    for e in env(
+        "CUSTOMER_NOTIFY_EVENTS", "invoice_issued,payment_received,due_reminder,suspended"
+    ).split(",")
+    if e
+]
+DUE_REMINDER_DAYS = int(env("DUE_REMINDER_DAYS", "3"))
+CELERY_BEAT_SCHEDULE["customer-due-reminders"] = {
+    "task": "apps.notifications.tasks.send_due_reminders_task",
+    "schedule": crontab(minute=0, hour=10),  # 10:00 Asia/Dhaka, not at night
+}
 EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
 EMAIL_HOST = env("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(env("EMAIL_PORT", "587"))

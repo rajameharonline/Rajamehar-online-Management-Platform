@@ -1,4 +1,5 @@
-from rest_framework import mixins, viewsets
+from drf_spectacular.utils import extend_schema
+from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
@@ -11,7 +12,12 @@ from apps.billing.serializers import (
 )
 from apps.billing.services import approve_adjustment, create_adjustment
 from apps.core.services import audit
+from apps.notifications.customer import resend_invoice_notice
 from common.permissions import ADMIN, BILLING, SUPPORT, HasRole
+
+
+class NotifyResultSerializer(serializers.Serializer):
+    queued = serializers.IntegerField()
 
 
 class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
@@ -19,8 +25,11 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
 
     serializer_class = InvoiceSerializer
     permission_classes = [HasRole]
-    allowed_roles = [ADMIN, BILLING, SUPPORT]
     lookup_field = "public_id"
+
+    @property
+    def allowed_roles(self):
+        return [ADMIN, BILLING] if self.action == "notify" else [ADMIN, BILLING, SUPPORT]
 
     def get_queryset(self):
         qs = (
@@ -34,6 +43,20 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
         if p.get("customer"):
             qs = qs.filter(customer__public_id=p["customer"])
         return qs
+
+    @extend_schema(request=None, responses=NotifyResultSerializer)
+    @action(detail=True, methods=["post"], url_path="notify")
+    def notify(self, request, public_id=None):
+        """Send the invoice notice to the customer again (staff resend, not de-duplicated)."""
+        invoice = self.get_object()
+        queued = resend_invoice_notice(invoice)
+        if not queued:
+            return Response(
+                {"detail": "গ্রাহকের ইমেইল/ফোন নেই বা নোটিফিকেশন চ্যানেল চালু নেই"},
+                status=status.HTTP_409_CONFLICT,
+            )
+        audit(request.user, "notify", "invoice", invoice.public_id, {"queued": queued})
+        return Response({"queued": queued})
 
 
 class AdjustmentViewSet(

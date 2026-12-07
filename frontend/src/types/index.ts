@@ -107,6 +107,8 @@ export interface Invoice {
   status: InvoiceStatus;
   lines?: InvoiceLine[];
   issued_at?: string;
+  period_start?: string | null;
+  period_end?: string | null;
   customer_name?: string;
   customer_code?: string;
   customer_phone?: string;

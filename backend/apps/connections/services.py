@@ -30,7 +30,11 @@ def change_status(connection: Connection, to_status: str, reason: str = "", by=N
     connection.status = to_status
     if to_status == Connection.Status.ACTIVE and connection.activated_at is None:
         connection.activated_at = timezone.now()
-    connection.save(update_fields=["status", "activated_at", "updated_at"])
+        if settings.BILLING_CYCLE == "activation":
+            from apps.billing.cycles import first_billing_day
+
+            connection.billing_day = first_billing_day(timezone.localdate(connection.activated_at))
+    connection.save(update_fields=["status", "activated_at", "billing_day", "updated_at"])
     enqueue_sync(connection)
     return connection
 

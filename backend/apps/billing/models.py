@@ -21,7 +21,9 @@ class Invoice(PublicIdModel, TimeStampedModel):
     invoice_no = models.CharField(max_length=30, unique=True)
     customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT)
     connection = models.ForeignKey("connections.Connection", on_delete=models.PROTECT)
-    period_month = models.DateField()  # first day of month
+    period_month = models.DateField()  # cycle key: first day of the month the cycle starts in
+    period_start = models.DateField(null=True, blank=True)  # cycle bounds (billing.cycles)
+    period_end = models.DateField(null=True, blank=True)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
     vat = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)

@@ -29,8 +29,14 @@ export default function InvoiceDetailPage() {
       />
       <div className="mb-4 flex flex-wrap gap-6 rounded-lg border border-navy/10 bg-white p-4 text-sm">
         <div>
-          <div className="text-xs text-navy/50">মাস</div>
-          <DateText value={invoice.period_month} />
+          <div className="text-xs text-navy/50">{invoice.period_start ? 'সময়কাল' : 'মাস'}</div>
+          {invoice.period_start && invoice.period_end ? (
+            <span>
+              <DateText value={invoice.period_start} /> – <DateText value={invoice.period_end} />
+            </span>
+          ) : (
+            <DateText value={invoice.period_month} />
+          )}
         </div>
         <div>
           <div className="text-xs text-navy/50">মেয়াদ</div>

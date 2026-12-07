@@ -10,6 +10,7 @@ import StatusBadge from '../../components/ui/StatusBadge';
 import { useToast } from '../../components/ui/Toast';
 import WorkOrdersSection from '../work-orders/WorkOrdersSection';
 import AttachmentsSection from './attachments/AttachmentsSection';
+import TicketContextPanel from './context/TicketContextPanel';
 import TicketTimeline from './TicketTimeline';
 import { useAddComment, useChangeStatus, useTicket } from './useTicket';
 
@@ -70,6 +71,7 @@ export default function TicketDetailPage() {
           </Link>
         </div>
       )}
+      <TicketContextPanel ticketId={ticket.id} />
       <form onSubmit={submitComment} className="mb-4 flex items-end gap-2">
         <FormField label="নোট যুক্ত করুন">
           <TextInput value={comment} onChange={(e) => setComment(e.target.value)} className="w-80" />

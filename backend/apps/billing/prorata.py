@@ -1,8 +1,8 @@
 """Mid-month plan upgrade/downgrade with pro-rata billing (PRD §4.1 P0).
 
-The month's regular invoice was issued in advance at the old plan's price. For the days left in
-the month (today included) the customer owes the difference between the new and old price,
-VAT included at each price's own rate:
+The cycle's regular invoice was issued in advance at the old plan's price. For the days left in
+the connection's billing cycle (today included, see billing.cycles) the customer owes the
+difference between the new and old price, VAT included at each price's own rate:
 - upgrade: a separate `prorata` invoice, issued now, so payments/dues/auto-suspend treat it like
   any bill;
 - downgrade: a `credit_note` adjustment on the regular invoice, which (like every credit) only
@@ -12,13 +12,13 @@ VAT included at each price's own rate:
 Invoices and ledger rows are never edited.
 """
 
-import calendar
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
 from django.utils import timezone
 
+from apps.billing.cycles import cycle_for
 from apps.billing.models import Invoice, InvoiceLine, LedgerEntry
 from apps.billing.services import CENT, DUE_DAYS, create_adjustment, post_ledger
 from apps.connections.models import Connection, PlanChange
@@ -34,14 +34,14 @@ class PlanChangeError(Exception):
 def quote(connection: Connection, new_plan, today=None) -> dict:
     """What a change to `new_plan` today would bill; read-only (used for the preview)."""
     today = today or timezone.localdate()
-    month = today.replace(day=1)
-    days = calendar.monthrange(today.year, today.month)[1]
-    remaining = days - today.day + 1
+    cycle = cycle_for(connection.billing_day, today)
+    days = cycle.days
+    remaining = (cycle.end - today).days + 1
     new_price = price_on(new_plan, today)
     if new_price is None:
         raise PlanChangeError("new plan has no price for today")
     regular = Invoice.objects.filter(
-        connection=connection, period_month=month, kind=Invoice.Kind.REGULAR
+        connection=connection, period_month=cycle.key, kind=Invoice.Kind.REGULAR
     ).exclude(status=Invoice.Status.VOID)
     invoice = regular.first()
     net = vat = Decimal("0")
@@ -57,6 +57,7 @@ def quote(connection: Connection, new_plan, today=None) -> dict:
             * share
         ).quantize(CENT, ROUND_HALF_UP)
     return {
+        "cycle": cycle,
         "regular_invoice": invoice,
         "new_price": new_price,
         "days_remaining": remaining,
@@ -83,7 +84,7 @@ def change_plan(connection: Connection, new_plan, reason: str, by=None, today=No
     label = f"{conn.plan.name} -> {new_plan.name} ({q['days_remaining']}/{q['days_in_month']} days)"
     invoice = adjustment = None
     if q["total"] > 0:
-        month = today.replace(day=1)
+        month = q["cycle"].key
         n = Invoice.objects.filter(connection=conn, kind=Invoice.Kind.PRORATA).count() + 1
         invoice = Invoice.objects.create(
             invoice_no=f"INV-{month:%Y%m}-{conn.pk:08d}-P{n}",

@@ -28,6 +28,7 @@ from apps.crm.services import (
     convert_lead,
     create_ticket,
 )
+from apps.crm.ticket_context import TicketContextSerializer, ticket_context
 from apps.customers.models import Customer
 from common.permissions import ADMIN, BILLING, NOC, SUPPORT, HasRole
 
@@ -125,6 +126,11 @@ class TicketViewSet(viewsets.ModelViewSet):
             {"attachment": att.public_id, "size": att.size},
         )
         return Response(AttachmentSerializer(att).data, status=201)
+
+    @extend_schema(responses=TicketContextSerializer)
+    @action(detail=True, methods=["get"])
+    def context(self, request, public_id=None):
+        return Response(TicketContextSerializer(ticket_context(self.get_object())).data)
 
     @extend_schema(request=AssignSerializer)
     @action(detail=True, methods=["post"])

@@ -90,7 +90,11 @@ OpenAPI 0 errors, commit + push.
 
 ## 6. How key flows work (read before touching)
 - Invoices: `billing.services.generate_invoice(conn, month)` — idempotent per (connection, month),
-  price from `plans.selectors.price_on` (price history), VAT, ledger debit. Beat: 1st of month 01:00.
+  price from `plans.selectors.price_on` (price on the cycle start), VAT, ledger debit. Cycle =
+  `billing.cycles.cycle_starting(conn.billing_day, month)` (`Invoice.period_start/end`); setting
+  `BILLING_CYCLE` calendar (day 1) | activation (billing_day = activation day, >28 → 1, set on first
+  activation). Beat runs `generate_due_invoices(today)` DAILY 01:00 (idempotent, catches up missed
+  days, never bills a part cycle a connection was activated inside).
 - Payments: `payments.services.record_payment` (cash/bank) → `settle_payment` → allocate oldest
   open invoices → ledger credit → `connections.services.restore_paid`.
 - bKash: `payments.bkash.start_checkout` → bKash page → `BkashCallbackView` → `handle_callback`
@@ -152,6 +156,8 @@ Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting
 - [x] Customer CSV import/export (PRD §4.1) — see §8
 - [x] Terminated connection status + plan upgrade/downgrade with pro-rata (PRD §4.1) — see §8
 - [x] Customer documents + geo-location, ticket attachments (private uploads) — see §8
+- [x] Ticket context panel (connection, live status, NAS/ONU/alerts/outage, dues) — PRD §4.3 P0
+- [x] Billing cycle by activation date + daily invoice job (PRD §4.2 P0) — see §6/§8
 - [ ] Resellers + commission (**PRD §15 open question — ask the user how commission works**)
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 
@@ -958,6 +964,27 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
   (needs the user's rules), hardware verification (MikroTik/FreeRADIUS/bKash sandbox, V-SOL OIDs),
   SMS (provider), mobile apps (Phase 2), frontend leftovers (i18n file, FilterBar sheet, Storybook).
 
+- Ticket context panel + billing cycles by activation date.
+  - **Ticket context** (PRD §4.3 P0 "টিকেটের সাথে সংযোগের লাইভ স্ট্যাটাস"): `apps/crm/ticket_context.py`
+    `ticket_context(ticket)` — customer, connections (only `ticket.connection` if set, else all
+    non-terminated) with status, plan, live online status, last seen, device sync state, NAS health,
+    last RADIUS session (IP, MAC, mismatch), bound ONUs (status, rx dBm, OLT health, PON), open
+    alerts on those devices/ONUs, an ongoing PON incident; dues (balance, open invoices, oldest due).
+    Outage master tickets return `customer: null`. `GET /api/v1/crm/tickets/<id>/context/`
+    (STAFF_ROLES; technician 403). Frontend `pages/tickets/context/{TicketContextPanel,
+    ConnectionContextCard,useTicketContext}` (refetch 60 s) on ticket detail.
+  - **Billing cycles** (PRD §4.2 P0 "অ্যাক্টিভেশন তারিখ ভিত্তিক বিলিং সাইকেল"): `apps/billing/cycles.py`
+    (`Cycle`, `cycle_starting`, `cycle_for`, `first_billing_day`); `Invoice.period_start/period_end`
+    (migration `billing/0005`); `generate_invoice` bills the cycle starting on `billing_day` in the
+    month, due = cycle start + DUE_DAYS; new `generate_due_invoices(today)` + daily beat. Setting
+    `BILLING_CYCLE` (default calendar = old behaviour; `.env.example`). Pro-rata now counts days left
+    in the connection's cycle. Invoice detail + print show "সময়কাল".
+  - Tests: 123 passing (`apps/crm/tests/test_ticket_context.py`, `apps/billing/tests/test_cycles.py`).
+    Ruff/black/migrations/OpenAPI clean. Verified with Playwright: ticket shows outage banner, NAS,
+    session, ONU low-signal alert, dues; invoice period 15 Nov – 14 Dec; no console errors.
+- Next suggested: zone/POP management UI (P1), customer invoice email (no SMS provider yet), network
+  map (P1). Blocked on the user: reseller commission rules, SMS provider, hardware verification.
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -988,7 +1015,7 @@ with convert-to-customer action), `/plans` (list, new/create form, detail with p
 add-price `Dialog`), `/network/devices` (list+search, new/create form, detail), `/network/
 credentials` (list + create `Dialog`), `/staff` (list, create `Dialog`, edit `Dialog`: roles +
 activate/deactivate), public `/pay/:token` + `/payment/result` (customer self-pay, no login), `/network/onus` (list,
-detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail), `/accounting/expenses`, `/accounting/cash`, `/reports/finance`, `/reports/usage` (top users) + usage graph on connection detail, `/invoices/:id/print` + `/payments/:id/receipt` (printable, no AppLayout).
+detail with connection binding + signal history), PON ports on OLT device detail, `/monitoring/incidents` (list + detail with affected connections), `/reports/downtime` (SLA report); connections list/detail show live online status + status history, `/work-orders` (list + detail with assign/start/complete/cancel; sections on ticket and lead detail), `/accounting/expenses`, `/accounting/cash`, `/reports/finance`, `/reports/usage` (top users) + usage graph on connection detail, `/invoices/:id/print` + `/payments/:id/receipt` (printable, no AppLayout), ticket context panel on ticket detail.
 Connection create form: `pages/connections/ConnectionForm.tsx` + `ConnectionFormPage.tsx`,
 uses new `components/ui/CustomerPicker.tsx` (search-as-you-type) and `hooks/usePlans.ts`;
 verified end-to-end with Playwright (customer search/select, plan dropdown, submit → detail page).

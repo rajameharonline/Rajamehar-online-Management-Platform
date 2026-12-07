@@ -32,7 +32,13 @@ export default function InvoicePrintPage() {
         <div className="space-y-1">
           <Field label="ইনভয়েস নং">{inv.invoice_no}</Field>
           <Field label="ইস্যুর তারিখ"><DateText value={inv.issued_at ?? null} /></Field>
-          <Field label="বিলের মাস"><DateText value={inv.period_month} /></Field>
+          {inv.period_start && inv.period_end ? (
+            <Field label="বিলিং সময়কাল">
+              <DateText value={inv.period_start} /> – <DateText value={inv.period_end} />
+            </Field>
+          ) : (
+            <Field label="বিলের মাস"><DateText value={inv.period_month} /></Field>
+          )}
           <Field label="পরিশোধের শেষ দিন"><DateText value={inv.due_date} /></Field>
           <Field label="অবস্থা"><StatusBadge status={inv.status} /></Field>
         </div>

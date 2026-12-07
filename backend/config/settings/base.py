@@ -146,7 +146,8 @@ SPECTACULAR_SETTINGS = {
 CELERY_BEAT_SCHEDULE = {
     "monthly-invoices": {
         "task": "apps.billing.tasks.generate_monthly_invoices_task",
-        "schedule": crontab(minute=0, hour=1, day_of_month=1),  # 01:00 on the 1st (Asia/Dhaka)
+        # daily 01:00 (Asia/Dhaka): each connection is billed on its own billing_day
+        "schedule": crontab(minute=0, hour=1),
     },
     "expire-pending-payments": {
         "task": "apps.payments.tasks.expire_stale_pending_payments",
@@ -259,3 +260,7 @@ COMPANY = {
 MEDIA_ROOT = env("MEDIA_ROOT", str(BASE_DIR / "media"))
 UPLOAD_MAX_BYTES = int(env("UPLOAD_MAX_MB", "5")) * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = UPLOAD_MAX_BYTES + 1024 * 1024
+
+# "calendar": every connection billed on the 1st; "activation": first activation sets the
+# connection's billing_day to that day (billing.cycles.first_billing_day)
+BILLING_CYCLE = env("BILLING_CYCLE", "calendar")

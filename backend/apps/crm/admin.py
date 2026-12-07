@@ -1,6 +1,15 @@
 from django.contrib import admin
 
-from apps.crm.models import CallLog, Lead, SlaPolicy, Ticket, TicketCategory, TicketEvent, WorkOrder
+from apps.crm.models import (
+    CallLog,
+    Lead,
+    SlaPolicy,
+    Ticket,
+    TicketAttachment,
+    TicketCategory,
+    TicketEvent,
+    WorkOrder,
+)
 from common.admin import ReadOnlyAdminMixin
 
 
@@ -53,3 +62,10 @@ class WorkOrderAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
 class CallLogAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     list_display = ["customer", "direction", "created_by", "created_at", "follow_up_at"]
     list_filter = ["direction"]
+
+
+@admin.register(TicketAttachment)
+class TicketAttachmentAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    exclude = ["file"]  # private file: download through the audited API
+    list_display = ["ticket", "original_name", "size", "uploaded_by", "created_at"]
+    list_select_related = ["ticket", "uploaded_by"]

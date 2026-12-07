@@ -1,4 +1,4 @@
-/** Detail template: PageHeader + summary card + Tabs (তথ্য/টাইমলাইন/বিল/সংযোগ/টিকেট) (PRD §12.4). */
+/** Detail template: PageHeader + summary card + Tabs (তথ্য/টাইমলাইন/বিল/সংযোগ/টিকেট/ডকুমেন্ট) (PRD §12.4). */
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 
@@ -6,6 +6,7 @@ import PageHeader from '../../components/layout/PageHeader';
 import Tabs from '../../components/ui/Tabs';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import CustomerSummaryCard from './CustomerSummaryCard';
+import CustomerDocumentsTab from './documents/CustomerDocumentsTab';
 import CustomerConnectionsTab from './tabs/CustomerConnectionsTab';
 import CustomerInfoTab from './tabs/CustomerInfoTab';
 import CustomerInvoicesTab from './tabs/CustomerInvoicesTab';
@@ -19,6 +20,7 @@ const TABS = [
   { value: 'invoices', label: 'বিল' },
   { value: 'connections', label: 'সংযোগ' },
   { value: 'tickets', label: 'টিকেট' },
+  { value: 'documents', label: 'ডকুমেন্ট' },
 ];
 
 export default function CustomerDetailPage() {
@@ -39,6 +41,7 @@ export default function CustomerDetailPage() {
       {tab === 'invoices' && <CustomerInvoicesTab customerId={customer.id} />}
       {tab === 'connections' && <CustomerConnectionsTab customerId={customer.id} />}
       {tab === 'tickets' && <CustomerTicketsTab customerId={customer.id} />}
+      {tab === 'documents' && <CustomerDocumentsTab customerId={customer.id} />}
     </div>
   );
 }

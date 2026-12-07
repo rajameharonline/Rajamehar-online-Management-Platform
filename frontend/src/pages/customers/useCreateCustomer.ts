@@ -9,6 +9,8 @@ interface Input {
   phone: string;
   email: string;
   address: string;
+  latitude?: string | null;
+  longitude?: string | null;
 }
 
 export function useCreateCustomer() {

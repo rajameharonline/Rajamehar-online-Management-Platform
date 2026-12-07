@@ -52,6 +52,8 @@ export interface Customer {
   reseller: number | null;
   status: 'active' | 'suspended' | 'disconnected';
   joined_at: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
 }
 
 export interface ConnectionMac {

@@ -1,6 +1,7 @@
 from django.contrib import admin
 
-from apps.customers.models import Customer, Reseller, Zone
+from apps.customers.models import Customer, CustomerDocument, Reseller, Zone
+from common.admin import ReadOnlyAdminMixin
 
 
 @admin.register(Zone)
@@ -22,3 +23,11 @@ class CustomerAdmin(admin.ModelAdmin):
     list_filter = ["status", "zone"]
     exclude = ["nid_enc"]  # encrypted at the service layer; never shown, even as ciphertext
     readonly_fields = ["public_id"]
+
+
+@admin.register(CustomerDocument)
+class CustomerDocumentAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    # `file` excluded: MEDIA_ROOT is private, downloads go through the audited API
+    exclude = ["file"]
+    list_display = ["customer", "kind", "original_name", "size", "uploaded_by", "created_at"]
+    list_select_related = ["customer", "uploaded_by"]

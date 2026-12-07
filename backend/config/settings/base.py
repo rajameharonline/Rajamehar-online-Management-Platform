@@ -135,7 +135,13 @@ SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
 }
-SPECTACULAR_SETTINGS = {"TITLE": "Rajamehar Online ISP API", "VERSION": "1.0.0"}
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Rajamehar Online ISP API",
+    "VERSION": "1.0.0",
+    "ENUM_NAME_OVERRIDES": {
+        "CustomerDocumentKindEnum": "apps.customers.models.CustomerDocument.Kind",
+    },
+}
 
 CELERY_BEAT_SCHEDULE = {
     "monthly-invoices": {
@@ -247,3 +253,9 @@ COMPANY = {
     "email": env("COMPANY_EMAIL", ""),
     "bin": env("COMPANY_BIN", ""),  # VAT registration (BIN)
 }
+
+# Private uploads (customer documents, ticket attachments). Never expose MEDIA_ROOT through the
+# web server: files are only downloadable through the authenticated API (common.uploads).
+MEDIA_ROOT = env("MEDIA_ROOT", str(BASE_DIR / "media"))
+UPLOAD_MAX_BYTES = int(env("UPLOAD_MAX_MB", "5")) * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = UPLOAD_MAX_BYTES + 1024 * 1024

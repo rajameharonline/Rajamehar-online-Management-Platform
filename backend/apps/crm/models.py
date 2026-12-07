@@ -5,6 +5,7 @@ from django.db import models
 from django.utils import timezone
 
 from common.models import AppendOnlyModel, PublicIdModel, TimeStampedModel
+from common.uploads import ticket_file_path
 
 
 class Lead(TimeStampedModel):
@@ -229,3 +230,15 @@ class CallLog(PublicIdModel, TimeStampedModel):
             models.Index(fields=["customer", "-created_at"]),
             models.Index(fields=["created_by", "follow_up_at"]),
         ]
+
+
+class TicketAttachment(PublicIdModel):
+    """File on a ticket (PRD §4.3 "নোট/অ্যাটাচমেন্ট"). Never deleted: part of the ticket record."""
+
+    ticket = models.ForeignKey(Ticket, on_delete=models.PROTECT, related_name="attachments")
+    file = models.FileField(upload_to=ticket_file_path, max_length=200)
+    original_name = models.CharField(max_length=150)
+    content_type = models.CharField(max_length=50)
+    size = models.PositiveIntegerField()
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(default=timezone.now)

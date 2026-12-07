@@ -6,12 +6,14 @@ import FormActions from '../../components/ui/FormActions';
 import { FormField, TextInput } from '../../components/ui/FormField';
 import FormGrid from '../../components/ui/FormGrid';
 import { ApiError } from '../../api/client';
+import LocationFields, { toPayload } from './location/LocationFields';
 import { useCreateCustomer } from './useCreateCustomer';
 
 export default function CustomerForm() {
   const navigate = useNavigate();
   const create = useCreateCustomer();
   const [form, setForm] = useState({ customer_code: '', name: '', phone: '', email: '', address: '' });
+  const [location, setLocation] = useState({ latitude: '', longitude: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -21,7 +23,7 @@ export default function CustomerForm() {
     e.preventDefault();
     setErrors({});
     try {
-      const customer = await create.mutateAsync(form);
+      const customer = await create.mutateAsync({ ...form, ...toPayload(location) });
       navigate(`/customers/${customer.id}`);
     } catch (err) {
       if (err instanceof ApiError && typeof err.body === 'object' && err.body) {
@@ -49,6 +51,10 @@ export default function CustomerForm() {
           <FormField label="ঠিকানা" error={errors.address}>
             <TextInput value={form.address} onChange={set('address')} />
           </FormField>
+        </div>
+        <div className="sm:col-span-2">
+          <LocationFields value={location} onChange={setLocation} />
+          {errors.non_field_errors && <p className="mt-1 text-sm text-danger">{errors.non_field_errors}</p>}
         </div>
       </FormGrid>
       <FormActions>

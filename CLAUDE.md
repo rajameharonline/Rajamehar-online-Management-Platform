@@ -67,6 +67,9 @@ OpenAPI 0 errors, commit + push.
 - API: `/api/v1/`, pagination on, write endpoints for money require `Idempotency-Key` header
   (stored as `"<user_pk>:<key>"`). Throttle scopes: `payment` 10/min, `bkash_callback` 60/min.
 - Device/gateway calls: timeouts, retries with backoff+jitter, never block the request thread.
+- Uploads: only through `common.uploads` (`validate_upload` sniffs magic bytes: JPEG/PNG/WEBP/
+  PDF, `UPLOAD_MAX_MB`; random stored name; `private_file_response` for downloads). MEDIA_ROOT is
+  private: never add a `/media/` URL or web-server alias. Exclude `file` from admin forms.
 
 ## 5. Decisions / deviations already made (do not undo without asking the user)
 1. DB = PostgreSQL (per PRD). The user's generic preferences mention MySQL; PRD wins here.
@@ -148,7 +151,7 @@ Phase 3: CRM pipeline, field service, resellers, auto outage tickets, accounting
 - [x] Invoice + money-receipt PDF (print pages, browser Save-as-PDF) — see §8
 - [x] Customer CSV import/export (PRD §4.1) — see §8
 - [x] Terminated connection status + plan upgrade/downgrade with pro-rata (PRD §4.1) — see §8
-- [ ] Other P0 gaps found in PRD §4: customer documents/geo-location, ticket attachments
+- [x] Customer documents + geo-location, ticket attachments (private uploads) — see §8
 - [ ] Resellers + commission (**PRD §15 open question — ask the user how commission works**)
 Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 
@@ -908,6 +911,53 @@ Phase 4: replicas/partitioning, Juniper/NETCONF, anomaly detection.
 - Next suggested: ticket attachments + customer documents/geo-location (PRD §4.1/§4.3; need
   file storage); resellers still need the user's commission rules.
 
+- Customer documents + geo-location, ticket attachments (PRD §4.1 "জিও-লোকেশন, অ্যাসেট/ডকুমেন্ট
+  আপলোড", §4.3 "নোট/অ্যাটাচমেন্ট").
+  - **Upload infrastructure** `common/uploads.py`:
+    - The type comes from the first bytes, not the name or Content-Type. Allowed: JPEG, PNG,
+      WEBP, PDF; anything else, including SVG/HTML, gets 400. Size limit `UPLOAD_MAX_MB`
+      (default 5).
+    - Stored as `<prefix>/<yyyy>/<mm>/<uuid>.<ext>`. The client's name is kept for display only;
+      Django already strips path parts from it.
+    - Settings `MEDIA_ROOT` and `UPLOAD_MAX_MB` (+ `.env.example`); docker-compose has a `media`
+      volume on `api`.
+    - **MEDIA_ROOT is never served** (no URL route; `/media/` returns 404). Downloads only go
+      through role-checked views, as attachments with `nosniff`, a `default-src 'none'` CSP and
+      `no-store`.
+  - **Customer documents:** `customers.CustomerDocument` (migration `customers/0002_geo_documents`;
+    kind nid/photo/agreement/other, note, uploaded_by, soft delete).
+    - API `/api/v1/customers/documents/`: `?customer=` list (no filter → empty), multipart create,
+      `download/`, DELETE = soft and admin only. Roles admin/billing/support.
+    - Audited `create`/`delete`/**`download`** (NID scans are sensitive).
+    - The router registers `documents` before the customer `""` prefix, otherwise "documents"
+      would be read as a customer id.
+  - **Location:** `Customer.latitude`/`longitude` (Decimal 9,6). Both or neither, range-checked in
+    `CustomerSerializer.validate`.
+  - **Ticket attachments:** `crm.TicketAttachment` (migration `crm/0005`, never deleted).
+    - `GET/POST /crm/tickets/<id>/attachments/` (STAFF_ROLES, audited `attach`). Each upload adds
+      a "ফাইল যুক্ত: <name>" note to the ticket timeline.
+    - `GET /crm/attachments/<id>/download/` (audited; technicians get 403).
+  - Read-only admins exclude `file`. `ENUM_NAME_OVERRIDES` for the document kind keeps OpenAPI at
+    7 warnings.
+  - Frontend:
+    - `pages/customers/documents/{CustomerDocumentsTab, UploadDocumentForm, useDocuments}` (new
+      "ডকুমেন্ট" tab; download through the JWT `downloadFile`; admin-only delete with a confirm).
+    - `pages/customers/location/{LocationFields ("বর্তমান লোকেশন নিন" uses the browser's
+      geolocation), LocationDialog}`, used on the create form and the info tab, with an
+      OpenStreetMap link.
+    - `pages/tickets/attachments/AttachmentsSection` on ticket detail.
+    - New `components/ui/FileSize`.
+  - Tests: 120 passing (3 new in `apps/customers/tests/test_documents.py`: content-sniffing
+    rejects fake PNG/EXE, size limit, random path under MEDIA_ROOT, byte-exact download with
+    security headers, RBAC (noc/technician/anonymous refused), soft delete, download audit, geo
+    validation, attachment timeline note). Ruff, black, migrations and OpenAPI checks are clean.
+  - Verified with Playwright (geolocation granted in the browser context): location saved +
+    map link; fake PNG rejected with a toast; NID PNG uploaded and downloaded byte-identical;
+    PDF attached to a ticket and the timeline note shown; `/media/` 404; no console errors.
+- Next suggested: all PRD §4 P0 items found so far are built. Remaining: resellers + commission
+  (needs the user's rules), hardware verification (MikroTik/FreeRADIUS/bKash sandbox, V-SOL OIDs),
+  SMS (provider), mobile apps (Phase 2), frontend leftovers (i18n file, FilterBar sheet, Storybook).
+
 ## 10. Frontend architecture (what exists, what to build next)
 Stack: Vite + React 18 + TypeScript (strict) + Tailwind + TanStack Query + React Router.
 Dev: `npm run dev` (proxies `/api` to `localhost:8000`, see `vite.config.ts`). Env:
@@ -930,7 +980,7 @@ Design system (PRD §12, tokens in `tailwind.config.js` matching §12.5.1 exactl
   (PRD §11.1 layering applies to frontend too).
 
 Built: `/login`, `/` (dashboard, 4 StatCards), `/customers` (list+search, CSV import/export, new, detail with
-তথ্য/টাইমলাইন/বিল/সংযোগ/টিকেট tabs), `/connections` (list, new/create form, detail with
+তথ্য (+location)/টাইমলাইন/বিল/সংযোগ/টিকেট/ডকুমেন্ট tabs), `/connections` (list, new/create form, detail with
 activate/suspend/disconnect via ConfirmDialog+reason, MAC list), `/invoices` (list, detail with
 line items), `/payments` (list, detail with allocated invoices), `/tickets` (list, new/create form, detail
 with comment box + status dropdown + timeline), `/leads` (list+search, new/create form, detail
@@ -1044,6 +1094,9 @@ NOT built yet (do these next, in roughly this order):
   Fake-client tests can't catch transport quirks: use `integrations/tests/snmp_agent.py`.
 - Admin mixins used on both `ModelAdmin` and inlines must accept `has_add_permission(request,
   obj=None)` — inlines pass `obj`; a list-page check won't catch it, open a change page.
+- There is NO prettier config in `frontend/`: a bare `npx prettier --write` reformats with
+  defaults (double quotes, 80 cols) and churns unrelated files. Don't run it on existing files;
+  if you must, use `npx prettier --single-quote --print-width 120` on your new files only.
 - `components/ui/FormField.tsx`'s `FormField` wraps its children in an outer `<label>`. A
   Playwright selector like `label:has-text("support") input` also matches that outer field
   label (whose text includes every option's label concatenated), and since the legacy

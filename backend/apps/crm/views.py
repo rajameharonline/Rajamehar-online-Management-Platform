@@ -2,10 +2,12 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from apps.connections.models import Connection
 from apps.core.services import audit
+from apps.crm.attachments import AttachmentSerializer, AttachmentUploadSerializer, add_attachment
 from apps.crm.models import SlaPolicy, TicketCategory
 from apps.crm.selectors import leads_queryset, tickets_queryset
 from apps.crm.serializers import (
@@ -99,6 +101,30 @@ class TicketViewSet(viewsets.ModelViewSet):
         ser.is_valid(raise_exception=True)
         add_comment(ticket, ser.validated_data["body"], by=request.user)
         return Response(self.get_serializer(ticket).data)
+
+    @extend_schema(
+        methods=["POST"],
+        request={"multipart/form-data": AttachmentUploadSerializer},
+        responses=AttachmentSerializer,
+    )
+    @extend_schema(methods=["GET"], responses=AttachmentSerializer(many=True))
+    @action(detail=True, methods=["get", "post"], parser_classes=[MultiPartParser, JSONParser])
+    def attachments(self, request, public_id=None):
+        ticket = self.get_object()
+        if request.method == "GET":
+            qs = ticket.attachments.select_related("uploaded_by").order_by("-created_at")
+            return Response(AttachmentSerializer(qs, many=True).data)
+        ser = AttachmentUploadSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        att = add_attachment(ticket, ser.validated_data["file"], request.user)
+        audit(
+            request.user,
+            "attach",
+            "ticket",
+            ticket.public_id,
+            {"attachment": att.public_id, "size": att.size},
+        )
+        return Response(AttachmentSerializer(att).data, status=201)
 
     @extend_schema(request=AssignSerializer)
     @action(detail=True, methods=["post"])
